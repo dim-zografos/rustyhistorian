@@ -1,0 +1,98 @@
+name: Hosted service qualification
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  assemble:
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'dim-zografos/rustyhistorian' && github.ref == 'refs/heads/main' && github.event.repository.private && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux
+          - os: windows-2022
+            platform: windows
+    env:
+      CARGO_BUILD_JOBS: '2'
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+      - run: cargo fetch --locked
+      - name: Build the selected revision with remapped source paths
+        shell: pwsh
+        run: |
+          . ./scripts/Set-ReleasePaths.ps1
+          cargo build --workspace --locked --release
+      - run: node examples/quickstart.mjs
+      - name: Check that the ordinary Linux package still requires a public contact
+        if: runner.os == 'Linux'
+        run: |
+          if env -u RUSTYHISTORIAN_DEB_EMAIL bash installers/linux/package.sh; then exit 1; fi
+          test ! -e dist/linux
+      - name: Assemble portable Linux package
+        if: runner.os == 'Linux'
+        run: |
+          export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          bash installers/linux/package.sh --portable-only
+          node scripts/verify-package.mjs dist/linux --clean-paths --portable-only
+      - name: Assemble MSI and portable Windows package
+        if: runner.os == 'Windows'
+        run: |
+          ./installers/windows/package.ps1
+          node scripts/verify-package.mjs dist/windows --clean-paths
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: isolated-${{ matrix.platform }}-${{ github.sha }}
+          path: dist/${{ matrix.platform }}/*
+          if-no-files-found: error
+          retention-days: 7
+
+  lifecycle:
+    needs: assemble
+    if: always() && !cancelled() && needs.assemble.result != 'skipped' && github.event_name == 'workflow_dispatch' && github.repository == 'dim-zografos/rustyhistorian' && github.ref == 'refs/heads/main' && github.event.repository.private && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    timeout-minutes: 15
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            platform: windows
+          - os: windows-2025
+            platform: windows
+          - os: ubuntu-24.04
+            platform: linux
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: isolated-${{ matrix.platform }}-${{ github.sha }}
+          path: bundle
+      - name: Verify the portable bundle and test the installed system unit
+        if: runner.os == 'Linux'
+        run: |
+          chmod u+x bundle/rustyhistorian
+          node scripts/verify-package.mjs bundle --clean-paths --portable-only
+          bash tests/hosted-linux.sh
+      - name: Verify the MSI bundle and test installed SCM operation
+        if: runner.os == 'Windows'
+        run: |
+          node scripts/verify-package.mjs bundle --clean-paths
+          if ($LASTEXITCODE) { exit 1 }
+          ./tests/hosted-windows.ps1

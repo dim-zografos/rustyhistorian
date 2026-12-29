@@ -9,13 +9,14 @@ import { containsBuildPath } from './release-paths.mjs';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 const [dir,...rest]=process.argv.slice(2);
-assert(dir && (!rest.length || (rest.length===1 && rest[0]==='--clean-paths')));
 const win=process.platform==='win32';
+const portableOnly=!win && rest.length===2 && rest[1]==='--portable-only';
+assert(dir && (!rest.length || ((rest.length===1 || portableOnly) && rest[0]==='--clean-paths')));
 const base='rustyhistorian-1.0.0-rc.1-'+(win?'windows':'linux')+'-x86_64';
 const binary=win?'rustyhistorian.exe':'rustyhistorian';
 const names=['LICENSE','NOTICE','AUTHORS.md','CHANGELOG.md','THIRD_PARTY_NOTICES.md','THIRD-PARTY-LICENSES.txt','INSTALL.md','api-v2.md',
   'openapi.json','sbom.cdx.json','original.json','query.json','server.example.json','read.mjs','read.py','Read-History.ps1','build.json',binary,...(win?['Service.ps1',base+'.zip',base+'.msi']:
-    ['rustyhistorian.service','copyright',base+'.tar.gz','rustyhistorian_1.0.0-rc.1_amd64.deb'])].sort();
+    ['rustyhistorian.service','copyright',base+'.tar.gz',...(portableOnly?[]:['rustyhistorian_1.0.0-rc.1_amd64.deb'])])].sort();
 assert.deepEqual(readdirSync(dir).sort(),[...names,'SHA256SUMS'].sort());
 const bytes=file=>{
   const path=join(dir,file);

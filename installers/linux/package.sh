@@ -6,8 +6,10 @@
 set -euo pipefail
 export LC_ALL=C
 test "$(uname -s)" = Linux && test "$(dpkg --print-architecture)" = amd64 || exit 1
+portable_only=0
+if [[ ${1:-} == --portable-only ]]; then portable_only=1; shift; fi
 contact=${RUSTYHISTORIAN_DEB_EMAIL:-}
-if ! [[ "$contact" =~ ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+$ ]] || [[ "$contact" == *.invalid ]]; then
+if (( ! portable_only )) && { ! [[ "$contact" =~ ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+$ ]] || [[ "$contact" == *.invalid ]]; }; then
     echo "Supply an approved public maintainer address in RUSTYHISTORIAN_DEB_EMAIL." >&2
     exit 1
 fi
@@ -26,19 +28,23 @@ install -D -m 644 deployment/linux/rustyhistorian.service "$stage/usr/lib/system
 install -d "$docs" "$stage/DEBIAN"
 install -m 644 LICENSE CHANGELOG.md docs/release/INSTALL.md docs/openapi.json "$docs/"
 node scripts/release-inventory.mjs "$docs"
+if (( ! portable_only )); then
 { printf 'Maintainer: Dimitrios Zografos <%s>\n' "$contact"; cat installers/linux/control; } > "$stage/DEBIAN/control"
 chmod 644 "$stage/DEBIAN/control"
 install -m 755 installers/linux/postinst installers/linux/prerm installers/linux/postrm "$stage/DEBIAN/"
+fi
 cat "$docs/NOTICE" "$docs/LICENSE" > "$docs/copyright"
 cat "$docs/THIRD-PARTY-LICENSES.txt" >> "$docs/copyright"
 cp "$stage/usr/bin/rustyhistorian" "$stage/usr/lib/systemd/system/rustyhistorian.service" "$docs/"* "$portable/"
 cp "$portable/"* "$out/"
-dpkg-deb --root-owner-group --build "$stage" "$out/$deb"
 tar --sort=name --numeric-owner --owner=0 --group=0 --mtime="@${SOURCE_DATE_EPOCH:-0}" -C "$portable" -czf "$out/$base.tar.gz" .
+if (( ! portable_only )); then
+dpkg-deb --root-owner-group --build "$stage" "$out/$deb"
 dpkg-deb --info "$out/$deb"
 test "$(dpkg-deb -f "$out/$deb" Maintainer)" = "Dimitrios Zografos <$contact>"
 dpkg-deb --extract "$out/$deb" "$out.debcheck"
 diff -r "$stage/usr" "$out.debcheck/usr"
+fi
 mkdir "$out.tarcheck"
 tar -xzf "$out/$base.tar.gz" -C "$out.tarcheck"
 diff -r "$portable" "$out.tarcheck"
