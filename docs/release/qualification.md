@@ -27,6 +27,8 @@ Rust 1.101.0, x86-64. The workflow verified 21 manifest entries per platform. Th
 
 The first two Windows assemblies failed the embedded build-path check before distribution. Changing the runner image alone did not resolve it. Keeping Windows Cargo sources under the remapped checkout passed the same strict check. No path exception was added. The Ubuntu portable tests passed on all three runs. The ordinary DEB builder still requires an approved public Maintainer address.
 
+[Read the complete benchmark report](../../benchmarks/release-candidate.md#branded-windows-foreground-qualification). Both windows passed the independent audits. The first hourly audit stopped at a storage guard after the timed window. The repeat reconciled the same preserved trace against the backup and recovered store, including the compacted copy. No new timed run was performed.
+
 ## Promotion decision
 
 Keep this candidate private. The [measured Windows workload](../../benchmarks/release-candidate.md#branded-windows-foreground-qualification) uses a separate executable. Its results cannot be transferred to the hosted builds. Verify final delivery bytes and the remaining [release gates](checklist.md), including security, rights, redistribution, signing and incident reporting. See the [installation protocol](../../tests/installed-candidate.md) and [release draft](draft.md).

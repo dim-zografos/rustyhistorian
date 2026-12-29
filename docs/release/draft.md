@@ -37,11 +37,9 @@ On Ubuntu with all four downloads alongside the trusted platform list, use `sha2
 
 ## Performance evidence
 
-The [new branded foreground build](../../benchmarks/release-candidate.md#branded-windows-foreground-qualification) passed the 30-minute audit. Its hourly recovery audit is pending. The complete historical reference below remains tied to its own binary.
+On Windows 11 x64, the foreground executable with SHA-256 `b5329782522db6d4a6c072f158df9f7ef875c650e2c900db7398d88b1922f1b2` sustained 30,125.00 new durable observations/s for 30 minutes and one hour. The Ryzen 5 5500U reference machine had 12 logical CPUs and 7.35 GiB RAM. The test offered 32,000 positions/s across 1,000 tags with loopback mTLS, 1,024 attempts per batch, 15 s event-time retention, concurrent queries, archive, expiry, compaction and backup. Durable success required recovery and visibility. Intentional duplicates and acknowledgements outside the window do not count toward throughput.
 
-An earlier RC executable with SHA-256 `d280afaa8890ccb491828ed166d37a7a14ea3593acac57a85db133693bc88ef6` sustained 30,124.46 new durable observations/s for 30 minutes and 30,124.73/s for an hour. It ran on Windows 11 x64 in the foreground on a Ryzen 5 5500U with 12 logical CPUs and 7.35 GiB RAM. The load used 32,000 offered positions/s across 1,000 tags, loopback mTLS, 1,024 attempts per batch, a 15-second horizon and concurrent queries, archive, expiry, compaction and backup. Durable success required recovery and visibility. Duplicates and late acknowledgements are excluded.
-
-The hour completed 10,125 historical queries. Scheduled acknowledgement p99 was 143.12 ms. Reconciliation accounted for all identities including 404,692 retained observations at 8.80 total logical bytes each after compaction. These [measurements](../../benchmarks/release-candidate.md#remapped-windows-package-qualification) are specific to that workload and executable. The updated console changes the executable digest. The new artifact has separate functional checks.
+The hour completed 10,133 historical queries. Scheduled acknowledgement p99 was 78.71 ms. The offline replay initially stopped at a free-space guard. A fresh audit of the same trace confirmed 108,458,192 identities including 420,802 retained observations at 8.63 total logical bytes each. The [workload, limitations and evidence](../../benchmarks/release-candidate.md#branded-windows-foreground-qualification) are specific to this executable. The unsigned hosted packages have separate installation evidence.
 
 ## Security, limitations and upgrades
 

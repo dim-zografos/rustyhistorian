@@ -199,13 +199,35 @@ node benchmarks/harness/verify-trial.mjs benchmarks/evidence/windows-rc1-package
 
 ## Branded Windows foreground qualification
 
-On 29 December 2026 a fresh branded Windows 11 release-mode build with SHA-256 `b5329782522db6d4a6c072f158df9f7ef875c650e2c900db7398d88b1922f1b2` ran the 32-slot reference profile on the Ryzen 5 5500U. This was a shared development host with 12 logical CPUs and 7.35 GiB RAM. It used the native WAL, synchronized witness, loopback mTLS, 1,000 tags, 8,192 seed records, batches of 1,024 attempts, 15 s rolling retention, concurrent queries, archive, expiry, compaction and a midpoint backup. The [hosted packages](../docs/release/qualification.md#unsigned-private-artifacts) have separate digests.
+The fresh run used build 2a6f1d8, SHA-256 `b5329782522db6d4a6c072f158df9f7ef875c650e2c900db7398d88b1922f1b2`, with the harness at fcd5ad0. The dates in the evidence names are the start dates. The hour crossed local midnight. The Windows 11 x64 foreground binary and the hosted installation builds have different digests. Both timed windows used the original reference host and the revised 32-slot profile above. Native WAL, synchronized witness, strict visibility, no warmup, no service profiler, open loop, seed 1701, 1,000 tags, 8,192 seed records, batches of 1,024 attempts, 2 ms group window, 500 ms archive interval, 15 s event-time retention and 3 s late arrivals. Loopback mTLS ran alongside rotating historical queries, archive, expiry, compaction, telemetry and an online midpoint backup.
 
-| Duration | Offered positions | Intentional retries | New durable inside window | Scheduled ACK p99 | Successful queries | Recovery check |
+The host remained shared. Light source checks, repository work and a small MSVC path probe overlapped the campaign. Full package builds ran on separate hosted machines. The local Rust workspace tests started after the measured hour. These results include client scheduling and are specific to this workload. No cold-history or physical durability claim follows.
+
+The 90 s [10k](evidence/windows-rc1-branded-screen-10k-2026-12-29.json), [20k](evidence/windows-rc1-branded-screen-20k-2026-12-29.json) and [30k](evidence/windows-rc1-branded-screen-30k-2026-12-29.json) diagnostic screens passed delivery at 10,164.8, 20,146.1 and 30,119.6 new durable observations/s. The duration and query sample counts were insufficient for sustained qualification.
+
+| Measured interval | Offered | Intentional repeats | New durable within window | Delivered after window | Successful queries | Scheduled ACK p50 / p95 / p99 ms |
 |---|---:|---:|---:|---:|---:|---|
-| 30 minutes | 57,600,000 | 3,375,000 | 54,225,000 | 86.72 ms | 5,067 | Passed |
-| 60 minutes | 115,200,000 | 6,750,000 | 108,450,000 | 78.71 ms | 10,133 | Independent audit incomplete |
+| [30 minutes](evidence/windows-rc1-branded-half-2026-12-29.json) | 57,600,000 | 3,375,000 | 54,225,000 | 0 | 5,067 | 28.78 / 55.09 / 86.72 |
+| [60 minutes](evidence/windows-rc1-branded-hour-2026-12-29.json) | 115,200,000 | 6,750,000 | 108,450,000 | 0 | 10,133 | 28.24 / 49.18 / 78.71 |
 
-The observed rate was 30,125 new durable receipts/s in both timed windows at 32,000 offered positions/s. Every scheduled position was accounted for and there were no late acknowledgements. Counts exclude intentional replays from new throughput. The 30-minute audit verified 27,120,692 identities at backup and 54,233,192 on recovery including the seed. Of these, 53,804,674 had expired and 428,518 were retained. Settled logical size was 3,698,017 bytes including 3,472,585 Parquet, 225,280 catalogue, 48 WAL and 104 witness. That is 8.10 Parquet and 8.63 total bytes per retained observation for this short horizon.
+Both windows achieved 30,125.00 new durable observations/s at 32,000 offered positions/s with no unsubmitted or drain-submitted rows, ambiguous identities, reported query or ingestion errors. Replaying a known observation contributed no new throughput.
 
-The hour completed its timed phase, backup and initial restart checks. During the independent offline audit, concurrent workspace verification overlapped a drop below the 8 GiB safety reserve. The audit stopped. The timed result alone cannot qualify this executable. Retain the original client trace and store and repeat only the offline audit once capacity permits. Keep all local builds and downloads outside measurement and recovery checks.
+| Interval | Durable ACK p50 / p95 / p99 ms | Raw p99 | Latest p99 | Aggregate p99 | Server CPU seconds | Peak sampled RSS bytes | Minimum free bytes |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 30 min | 20.47 / 48.69 / 78.73 | 142.39 ms | 102.47 ms | 139.42 ms | 1,389.92 | 89,292,800 | 12,300,578,816 |
+| 60 min | 20.35 / 41.03 / 70.82 | 131.18 ms | 95.45 ms | 134.41 ms | 2,606.50 | 89,305,088 | 12,278,521,856 |
+
+Average queued batches changed by −0.080 and −0.011 from the first to last fifth. Corresponding changes in unarchived rows were +1,330 and +331 and pending expiry −240 and +113, within the defined limits. Backup times were 539.18 and 564.15 ms, sample restores 588.48 and 611.33 ms, native reopen 96.52 and 92.38 ms. The offline checks are separate from restart time.
+
+The [30-minute audit](evidence/windows-rc1-branded-half-audit-2026-12-29.json) matched the 27,120,692-identity backup. Reopen accounted for 54,233,192 identities including the seed. Of these, 53,804,674 expired and 428,518 remained visible. Logical state went from 4,199,861 to 3,884,276 to 3,698,017 bytes after expiry and compaction. Parquet used 3,472,585 bytes, SQLite 225,280, WAL 48 and witness 104. This is 8.10 Parquet and 8.63 total logical bytes per retained observation. Peak candidate during offline compaction was 29,133 bytes.
+
+The first independent **hourly audit stopped** at the space guard after the timed window. During overlapping local Rust verification the Windows page file grew and free space fell below 8 GiB. Keep builds and all other space-intensive work out of the entire audit interval. The timed client trace, original store and midpoint backup were preserved. Do not equate the completed timed window with a passed recovery audit.
+
+With space restored, a new isolated [hourly audit](evidence/windows-rc1-branded-hour-audit-2026-12-29.json) used the original trace and executable. No second timed run was needed. It verified the 54,233,192-identity midpoint with 453,867 visible rows. Final recovery accounted for 108,458,192 identities including the seed. Of these, 108,037,390 had expired and 420,802 were retained. No acknowledged loss was detected. Logical state went from 3,958,780 bytes on reopen to 3,794,230 after draining and 3,631,678 after compaction. Parquet used 3,402,150 bytes, catalogue 229,376, WAL 48 and witness 104. This is **8.08 Parquet and 8.63 total logical bytes per retained observation**. Twenty offline compactions rewrote 77,537 rows with a peak 26,654-byte candidate and 3,586,497 overlapping segment bytes. The entire timed lab peaked at a sampled 28,793,157 logical bytes. These logical lengths exclude filesystem allocation slack.
+
+Recheck the stored results without starting another workload.
+
+```sh
+node --test benchmarks/harness/branded.test.mjs
+node benchmarks/harness/verify-trial.mjs benchmarks/evidence/windows-rc1-branded-hour-2026-12-29.json benchmarks/evidence/windows-rc1-branded-hour-audit-2026-12-29.json 30000
+```

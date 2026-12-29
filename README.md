@@ -91,18 +91,16 @@ One Rust engine handles ingestion, historical reads, retention and compaction. S
 
 ## Measured performance
 
-See the [new branded run](benchmarks/release-candidate.md#branded-windows-foreground-qualification) for the passed 30-minute recovery check and the incomplete independent audit of the hour. The fully audited earlier measurements below remain available for comparison.
-
-A prior Windows 11 x64 RC executable sustained the following mixed workload on an AMD Ryzen 5 5500U with 12 logical CPUs and 7.35 GiB RAM. It used loopback mTLS, 1,000 tags, 1,024 attempts per batch, 15-second event-time retention, concurrent history reads, archiving, compaction and a midpoint backup.
+The branded Windows 11 x64 foreground executable ran on an AMD Ryzen 5 5500U with 12 logical CPUs and 7.35 GiB RAM. The mixed workload used loopback mTLS, 1,000 tags, 1,024 attempts per batch, 15-second event-time retention, concurrent history reads, archiving, compaction and a midpoint backup.
 
 | Duration | Offered/s | New durable/s | Scheduled ACK p99 | Successful queries | Settled bytes/retained row |
 |---|---:|---:|---:|---:|---:|
-| 30 min | 32,000 | 30,124.46 | 67.50 ms | 5,065 | 8.67 |
-| 60 min | 32,000 | 30,124.73 | 143.12 ms | 10,125 | 8.80 |
+| 30 min | 32,000 | 30,125.00 | 86.72 ms | 5,067 | 8.63 |
+| 60 min | 32,000 | 30,125.00 | 78.71 ms | 10,133 | 8.63 |
 
-The hour excluded 6,750,000 intentional duplicates and 964 late acknowledgements from throughput. Recovery accounted for all 108,458,192 identities including the seed. After expiry and compaction, 404,692 observations remained at 8.16 Parquet bytes each. Total logical cost includes catalogue, journal and witness. Plan additional space for active writes, temporary generations and backups.
+The hour delivered 108,450,000 new observations and 6,750,000 intentional retries. Recovery verified 108,458,192 identities including the seed. After expiry and compaction, 420,802 observations remained at 8.08 Parquet bytes each. Total logical cost includes catalogue, journal and witness.
 
-The [workload record](benchmarks/release-candidate.md#remapped-windows-package-qualification) identifies the measured executable. The current build has updated embedded assets and a different digest. These figures do not qualify it or predict long-term storage. [Sizing guidance](docs/operations.md#storage-sizing)
+The [workload record](benchmarks/release-candidate.md#branded-windows-foreground-qualification) identifies the measured binary, the interrupted offline audit and the successful recheck. The [hosted packages](docs/release/qualification.md) have different digests. Plan additional space for writes, temporary generations and backups. Longer retention and different signals need separate measurements. [Sizing guidance](docs/operations.md#storage-sizing)
 
 ## Development and community
 

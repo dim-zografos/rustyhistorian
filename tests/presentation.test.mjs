@@ -50,8 +50,8 @@ test('local brand assets, release identity and screenshots match the documentati
 test('README results refer to the measured RC only and exclude late ACKs',()=>{
   const number=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
   for (const interval of ['half','hour']) {
-    const [r]=JSON.parse(read('benchmarks/evidence/windows-rc1-package-'+interval+'-2026-12-29.json')).runs;
-    assert.equal(r.binarySha256,'d280afaa8890ccb491828ed166d37a7a14ea3593acac57a85db133693bc88ef6');
+    const [r]=JSON.parse(read('benchmarks/evidence/windows-rc1-branded-'+interval+'-2026-12-29.json')).runs;
+    assert.equal(r.binarySha256,'b5329782522db6d4a6c072f158df9f7ef875c650e2c900db7398d88b1922f1b2');
     assert(readme.includes(number.format(r.uniqueDurableWithinWindow*1000/r.windowMs)));
     assert(readme.includes(number.format(r.scheduledAcknowledgementMs.p99)+' ms'));
   }
