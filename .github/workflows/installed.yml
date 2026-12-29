@@ -14,7 +14,8 @@ jobs:
         include:
           - os: ubuntu-24.04
             platform: linux
-          - os: windows-2022
+          # Use current MSVC for native __FILE__ remapping. Test the identical MSI on both targets.
+          - os: windows-2025
             platform: windows
     env:
       CARGO_BUILD_JOBS: '2'

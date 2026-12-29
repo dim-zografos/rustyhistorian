@@ -4,7 +4,7 @@
 
 The owner can dispatch the [hosted workflow](../.github/workflows/installed.yml) on private main for authorized disposable GitHub-hosted machines. It builds unsigned release-mode executables, checks the quick start and validates the package contents. Each native job downloads only a matching same-run assembly. No lab keys, service databases or backups are uploaded.
 
-- On Windows Server 2022 and 2025 the lab installs the same MSI under Program Files. It uses the installed service helper and LocalService, restarts through SCM, restores a backup to a separate store and removes the service and MSI. It checks that data remains.
+- Use the Windows Server 2025 build image for MSVC source path remapping. On Windows Server 2022 and 2025 the lab installs the same MSI under Program Files. It uses the installed service helper and LocalService, restarts through SCM, restores a backup to a separate store and removes the service and MSI. It checks that data remains.
 - On Ubuntu 24.04 the lab checks portable extraction, installs the stock system unit under a new service account and verifies systemd startup and restart. A drop-in grants access to the private backup directory. A second service start targets a separate restored store. The lab removes the service and executable. This exercise cannot qualify DEB installation.
 - Both use the synthetic installed client on loopback. A passing run covers tag metadata, original and revised VTQ, roles, both console pages, an online backup and receipt replay. It leaves boot, crash, hardware, upgrade, rollback and hostile environment tests open.
 
