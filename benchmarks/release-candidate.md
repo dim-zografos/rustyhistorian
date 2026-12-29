@@ -196,3 +196,16 @@ Recheck the stored pair without starting a workload. Repeat the timed stage only
 ```sh
 node benchmarks/harness/verify-trial.mjs benchmarks/evidence/windows-rc1-package-hour-2026-12-29.json benchmarks/evidence/windows-rc1-package-hour-audit-2026-12-29.json 30000
 ```
+
+## Branded Windows foreground qualification
+
+On 29 December 2026 a fresh branded Windows 11 release-mode build with SHA-256 `b5329782522db6d4a6c072f158df9f7ef875c650e2c900db7398d88b1922f1b2` ran the 32-slot reference profile on the Ryzen 5 5500U. This was a shared development host with 12 logical CPUs and 7.35 GiB RAM. It used the native WAL, synchronized witness, loopback mTLS, 1,000 tags, 8,192 seed records, batches of 1,024 attempts, 15 s rolling retention, concurrent queries, archive, expiry, compaction and a midpoint backup. The [hosted packages](../docs/release/qualification.md#unsigned-private-artifacts) have separate digests.
+
+| Duration | Offered positions | Intentional retries | New durable inside window | Scheduled ACK p99 | Successful queries | Recovery check |
+|---|---:|---:|---:|---:|---:|---|
+| 30 minutes | 57,600,000 | 3,375,000 | 54,225,000 | 86.72 ms | 5,067 | Passed |
+| 60 minutes | 115,200,000 | 6,750,000 | 108,450,000 | 78.71 ms | 10,133 | Independent audit incomplete |
+
+The observed rate was 30,125 new durable receipts/s in both timed windows at 32,000 offered positions/s. Every scheduled position was accounted for and there were no late acknowledgements. Counts exclude intentional replays from new throughput. The 30-minute audit verified 27,120,692 identities at backup and 54,233,192 on recovery including the seed. Of these, 53,804,674 had expired and 428,518 were retained. Settled logical size was 3,698,017 bytes including 3,472,585 Parquet, 225,280 catalogue, 48 WAL and 104 witness. That is 8.10 Parquet and 8.63 total bytes per retained observation for this short horizon.
+
+The hour completed its timed phase, backup and initial restart checks. During the independent offline audit, concurrent workspace verification overlapped a drop below the 8 GiB safety reserve. The audit stopped. The timed result alone cannot qualify this executable. Retain the original client trace and store and repeat only the offline audit once capacity permits. Keep all local builds and downloads outside measurement and recovery checks.

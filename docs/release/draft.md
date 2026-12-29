@@ -13,11 +13,11 @@
 
 Use the [quick start](../../README.md#quick-start) for a disposable source example. For an approved test package follow the [Windows instructions](INSTALL.md#windows) or [Ubuntu instructions](INSTALL.md#ubuntu). Provision service identities and credentials separately. Windows requires the supported x64 Visual C++ runtime. A browser can be closed while the historian runs.
 
-Windows 11 x64 foreground tests passed. Windows 11 and Windows Server 2022 and 2025 installed SCM operation is pending. Ubuntu 24.04 x64 packages and systemd service operation are pending. The [qualification report](qualification.md) records the remaining gates, including two-way native restore and physical storage failures.
+Windows 11 x64 foreground tests passed. Windows Server 2022 and 2025 passed the installed MSI and SCM rehearsal. Ubuntu 24.04.5 passed the portable package and systemd rehearsal. Synthetic backup exchange passed in both directions on CI development builds. The [qualification report](qualification.md) tracks Windows 11 service installation, DEB, boot, upgrade, rollback, security and physical failure checks.
 
 ## Download inventory
 
-These are the intended names for an approved review set. No public release URL exists. The Windows files are staged locally. All five Linux items remain pending.
+These are the intended names for an approved review set. No public release URL exists. The hosted rehearsal generated the Windows packages and the Linux tarball, with separate internal manifests, SBOMs and build metadata. The Ubuntu DEB and final download sets remain pending.
 
 | Contents | Windows x64 | Ubuntu x64 |
 |---|---|---|
@@ -36,6 +36,8 @@ Get-FileHash -Algorithm SHA256 .\rustyhistorian-1.0.0-rc.1-windows-x86_64.msi
 On Ubuntu with all four downloads alongside the trusted platform list, use `sha256sum --strict -c rustyhistorian-1.0.0-rc.1-linux-x86_64-SHA256SUMS`. The expanded local assembly has a separate SHA256SUMS covering every component. Neither a hash nor an attestation establishes an Authenticode signature.
 
 ## Performance evidence
+
+The [new branded foreground build](../../benchmarks/release-candidate.md#branded-windows-foreground-qualification) passed the 30-minute audit. Its hourly recovery audit is pending. The complete historical reference below remains tied to its own binary.
 
 An earlier RC executable with SHA-256 `d280afaa8890ccb491828ed166d37a7a14ea3593acac57a85db133693bc88ef6` sustained 30,124.46 new durable observations/s for 30 minutes and 30,124.73/s for an hour. It ran on Windows 11 x64 in the foreground on a Ryzen 5 5500U with 12 logical CPUs and 7.35 GiB RAM. The load used 32,000 offered positions/s across 1,000 tags, loopback mTLS, 1,024 attempts per batch, a 15-second horizon and concurrent queries, archive, expiry, compaction and backup. Durable success required recovery and visibility. Duplicates and late acknowledgements are excluded.
 

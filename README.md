@@ -15,7 +15,7 @@ Use it to investigate a pressure excursion, reconcile a disconnected collector o
 
 [Quick start](#quick-start) · [Installation](#installation-and-downloads) · [Documentation](docs/README.md) · [API](docs/openapi.json) · [Release status](docs/release/qualification.md)
 
-> **Engineering candidate.** Use isolated test systems. Native service installation, physical durability and cross-platform recovery still need qualification. There is no stable public download yet.
+> **Engineering candidate.** Use isolated test systems. Windows 11 installation, physical durability and upgrade qualification remain open. There is no stable public download yet.
 
 ## Quick start
 
@@ -47,8 +47,8 @@ Official binaries are planned for GitHub Releases. Until a release is approved, 
 | Native x86-64 target | Install | Verification so far |
 |---|---|---|
 | Windows 11 | [MSI or portable ZIP](docs/release/INSTALL.md#windows) | Foreground runtime and extracted payloads verified. Installed SCM checks pending. |
-| Windows Server 2022 and 2025 | [Windows service](docs/release/INSTALL.md#windows) | Native qualification pending on both versions. |
-| Ubuntu 24.04 LTS | [DEB or portable tarball](docs/release/INSTALL.md#ubuntu) | Packaging scripts prepared. Native build and systemd tests pending. |
+| Windows Server 2022 and 2025 | [Windows service](docs/release/INSTALL.md#windows) | MSI, SCM restart, restore and uninstall tested on hosted VMs. |
+| Ubuntu 24.04 LTS | [DEB or portable tarball](docs/release/INSTALL.md#ubuntu) | Portable bundle and systemd tested on a hosted VM. DEB pending. |
 
 Provision a protected store, server certificate and role-specific client identities before enabling startup. An MSI installs the files. The administrator registers the service separately. See [configuration and recovery](docs/operations.md) before upgrading an existing deployment.
 
@@ -90,6 +90,8 @@ flowchart LR
 One Rust engine handles ingestion, historical reads, retention and compaction. SQLite holds metadata and transactional coordination. The native WAL is the only measurement journal. [Architecture and recovery](docs/design/architecture.md)
 
 ## Measured performance
+
+See the [new branded run](benchmarks/release-candidate.md#branded-windows-foreground-qualification) for the passed 30-minute recovery check and the incomplete independent audit of the hour. The fully audited earlier measurements below remain available for comparison.
 
 A prior Windows 11 x64 RC executable sustained the following mixed workload on an AMD Ryzen 5 5500U with 12 logical CPUs and 7.35 GiB RAM. It used loopback mTLS, 1,000 tags, 1,024 attempts per batch, 15-second event-time retention, concurrent history reads, archiving, compaction and a midpoint backup.
 
