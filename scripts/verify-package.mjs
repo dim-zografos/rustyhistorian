@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync,readdirSync,lstatSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { containsBuildPath } from './release-paths.mjs';
+import { buildPathSignals } from './release-paths.mjs';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 const [dir,...rest]=process.argv.slice(2);
@@ -33,7 +33,9 @@ for(const line of manifest) {
   const data=bytes(match[2]);
   assert(data.length>0);
   assert.equal(createHash('sha256').update(data).digest('hex'),match[1],match[2]);
-  if (containsBuildPath(data)) {
+  const signals=buildPathSignals(data);
+  if (signals.length) {
+    console.warn('Build path signals for',match[2],signals);
     assert(!rest.length,'Source path marker prevents distribution in ' + match[2]);
     console.warn('Private path marker in',match[2],'. Block publication and rebuild on sanitized infrastructure.');
   }

@@ -40,11 +40,18 @@ jobs:
       - run: node scripts/verify-release-ref.mjs
       - run: node --test tests/identity.test.mjs tests/presentation.test.mjs tests/release-assets.test.mjs
       - run: rustc -vV
+      - name: Keep Windows crate sources inside the remapped checkout
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $cargo = Join-Path $env:GITHUB_WORKSPACE '.scratch/cargo-home'
+          New-Item -ItemType Directory -Path $cargo | Out-Null
+          "CARGO_HOME=$cargo" | Add-Content -LiteralPath $env:GITHUB_ENV
       - run: cargo fetch --locked
       - name: Build with remapped Rust and native source paths
         shell: pwsh
         run: |
-          ./scripts/Set-ReleasePaths.ps1
+          . ./scripts/Set-ReleasePaths.ps1
           cargo build --workspace --locked --release
       - run: node scripts/check-docs.mjs
       - run: node scripts/api-contract.mjs

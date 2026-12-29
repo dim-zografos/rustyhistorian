@@ -3,7 +3,15 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { containsBuildPath } from '../scripts/release-paths.mjs';
+import { containsBuildPath, buildPathSignals } from '../scripts/release-paths.mjs';
+
+test('CI diagnostics distinguish marker roots without exposing path values', () => {
+  const confidential='Z:/fixture/user-123';
+  const data=Buffer.concat([Buffer.from(confidential+'/cache'),
+    Buffer.from('Z:\\fixture\\user-123\\bin','utf16le')]);
+  assert.deepEqual(buildPathSignals(data,[confidential]),['root-0:utf8','root-0:utf16le']);
+  assert.deepEqual(buildPathSignals(Buffer.from('remapped'),[confidential]),[]);
+});
 
 test('reject personal and runner path markers without printing their contents', () => {
   for (const path of ['C:\\Users\\engineer\\source', 'D:/Users/worker/src', '/home/builder/a',

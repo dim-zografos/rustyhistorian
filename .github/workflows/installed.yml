@@ -28,6 +28,13 @@ jobs:
         with:
           node-version: '26.15.1'
           package-manager-cache: false
+      - name: Keep Windows crate sources inside the remapped checkout
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $cargo = Join-Path $env:GITHUB_WORKSPACE '.scratch/cargo-home'
+          New-Item -ItemType Directory -Path $cargo | Out-Null
+          "CARGO_HOME=$cargo" | Add-Content -LiteralPath $env:GITHUB_ENV
       - run: cargo fetch --locked
       - name: Build the selected revision with remapped source paths
         shell: pwsh
