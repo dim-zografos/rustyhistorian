@@ -1,0 +1,30 @@
+name: Improve documentation
+description: Report a missing, incorrect or outdated step
+title: "[Docs] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For security issues use the private reporting procedure in SECURITY.md.
+        Omit machine names, keys, certificate material, plant data and unredacted logs.
+  - type: textarea
+    id: detail-1
+    attributes:
+      label: Location
+      description: Document path, heading, version and operating system.
+    validations:
+      required: true
+  - type: textarea
+    id: detail-2
+    attributes:
+      label: Problem
+      description: Which statement or command is unclear? Remove any sensitive output.
+    validations:
+      required: true
+  - type: textarea
+    id: detail-3
+    attributes:
+      label: Suggested change
+      description: What would have helped you complete the task?
+    validations:
+      required: false

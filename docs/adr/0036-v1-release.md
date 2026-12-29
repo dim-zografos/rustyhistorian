@@ -1,0 +1,9 @@
+# ADR 0036 · Freeze v1 and separate distribution approval
+
+Accepted for release engineering. Supersedes earlier milestone targets and proprietary distribution assumptions. The creator has approved Apache-2.0 for first-party work. Publication is a separate owner decision.
+
+RustyHistorian 1.0 uses the existing HTTP v2 contract and the current anchored WAL 2, catalogue 7, Parquet schema 2 and backup manifest 3. Preserve [durability and visibility](0003-durable-acknowledgement.md) and the existing [version model](0028-native-only.md). Rust, Tokio and Axum serve one node. The recent tail is indexed in memory and materialized into bounded Arrow batches for query and archive. DataFusion and Parquet share a captured cut. SQLite is the metadata and coordination store. Clients own disconnected spooling. Keep platform adapters separate and ship offline assets. No format conversion, new database, online activation or new transport.
+
+The mandatory [scope](../release/checklist.md) includes native deployment, backup, administration and documentation. No production claim until the entire matrix passes. Installation configures credentials separately from binary delivery. Only the operator provisions a new empty store. Uninstall preserves state, keys and configuration. Certificate permissions stay separate. Private key installation, trust changes and restore remain host-controlled operations, never arbitrary browser writes to the filesystem.
+
+Qualify 30,000 unique durable observations/s. Require both the unchanged mixed-load screen and independent cut reconciliation. Higher rates are deferred. Vendor research stays internal and may never gate this release. Version 1.0.0-rc.1 identifies an unsigned local candidate. Changing a published artifact requires another version. No public release, Git tag or automatic promotion here.

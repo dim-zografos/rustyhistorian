@@ -1,0 +1,584 @@
+{
+  "lab": "mixed-win32-LWiqB3",
+  "stoppedBackup": {
+    "elapsedMs": 473.5144999999999,
+    "timings": {
+      "backup_catalogue_pages": 0.2797,
+      "backup_capture": 20.5864,
+      "backup_catalogue_compaction": 6.3239,
+      "backup_copy": 360.9717
+    },
+    "copiedBytes": 11452588,
+    "restoreMs": 499.7002
+  },
+  "backend": "native",
+  "binarySha256": "e37ea8ec8bafbc3e4313d7636a430fb2b9244adf138b93e4782014bc5ac64a8e",
+  "node": "v26.15.1",
+  "auditRevision": "54b50543d0139f50e63ec6b048a89681f0293475",
+  "originalResultsSha256": "7bdbb3792cdd1aea37d131c9783888ebc784ff15d7230c81d44e1b75fd19903e",
+  "backupManifestSha256": "c91782b0533ef7ddfcc5c3d3b4c7e38898e586a944b06818bb5cdbcbea4be1ac",
+  "origin": "client",
+  "omittedSlots": 0,
+  "historyBaseNs": "1798522027479000000",
+  "liveBaseNs": "1798522028423000000",
+  "receiptTraceSha256": "c61252761b071edc580487b9b7218438e5aab70c8ddf7cd421aec2204fb82804",
+  "backup": {
+    "identities": 27120692,
+    "retryAttempts": 1687500,
+    "visibleRows": 474061,
+    "beforeCutoff": 26646631,
+    "coincidentRows": 0,
+    "absentValues": 16344,
+    "tags": 1000,
+    "committedSequence": 28133,
+    "retainedFromNs": "1798522912675272100",
+    "expiredIdentities": 26643444,
+    "receiptGroupsSha256": "1342ce3a775a3f42bcb8ddb7d620aab9d64714f3709340adcf7cb694c06863b5",
+    "tagSha256": "1b5df58bc6ce2a13fcccf44f330bc10afd0646e908769eb0c4a2f74d39d006eb",
+    "prefixSha256": "1342ce3a775a3f42bcb8ddb7d620aab9d64714f3709340adcf7cb694c06863b5"
+  },
+  "recovered": {
+    "identities": 54233192,
+    "retryAttempts": 3375000,
+    "visibleRows": 432380,
+    "beforeCutoff": 53800812,
+    "coincidentRows": 0,
+    "absentValues": 14910,
+    "tags": 1000,
+    "committedSequence": 56258,
+    "retainedFromNs": "1798523814024985600",
+    "expiredIdentities": 53798046,
+    "receiptGroupsSha256": "f0e31a78cd6a2cf11cd7e844139338887e40795bdc660dc60d581b970a6ba854",
+    "tagSha256": "1b5df58bc6ce2a13fcccf44f330bc10afd0646e908769eb0c4a2f74d39d006eb",
+    "prefixSha256": "1342ce3a775a3f42bcb8ddb7d620aab9d64714f3709340adcf7cb694c06863b5"
+  },
+  "storageTrial": {
+    "before": {
+      "rows": {
+        "identities": 54233192,
+        "live": 435146,
+        "expired": 53798046,
+        "archived": 430326,
+        "tail": 4820,
+        "visible": 432380,
+        "pendingExpiration": 2766
+      },
+      "files": {
+        "database": 225280,
+        "sidecars": 0,
+        "segments": 3936010,
+        "walData": 7663077,
+        "witness": 4080,
+        "other": 0
+      },
+      "totalBytes": 11828447,
+      "activeSegmentBytes": 3576535,
+      "inactiveSegmentBytes": 359475,
+      "btrees": [
+        {
+          "name": "catalogue_state",
+          "owner": "catalogue_state",
+          "bytes": 4096,
+          "payload": 6,
+          "unused": 4078
+        },
+        {
+          "name": "journal_state",
+          "owner": "journal_state",
+          "bytes": 4096,
+          "payload": 10,
+          "unused": 4074
+        },
+        {
+          "name": "masks_by_tag",
+          "owner": "revision_masks",
+          "bytes": 4096,
+          "payload": 0,
+          "unused": 4088
+        },
+        {
+          "name": "masks_expiry",
+          "owner": "revision_masks",
+          "bytes": 4096,
+          "payload": 0,
+          "unused": 4088
+        },
+        {
+          "name": "retention_state",
+          "owner": "retention_state",
+          "bytes": 4096,
+          "payload": 16,
+          "unused": 4068
+        },
+        {
+          "name": "retired_segments",
+          "owner": "retired_segments",
+          "bytes": 4096,
+          "payload": 546,
+          "unused": 3503
+        },
+        {
+          "name": "revision_guard",
+          "owner": "revision_guard",
+          "bytes": 4096,
+          "payload": 36,
+          "unused": 4048
+        },
+        {
+          "name": "revision_masks",
+          "owner": "revision_masks",
+          "bytes": 4096,
+          "payload": 0,
+          "unused": 4088
+        },
+        {
+          "name": "segments",
+          "owner": "segments",
+          "bytes": 28672,
+          "payload": 20437,
+          "unused": 7615
+        },
+        {
+          "name": "segments_compaction",
+          "owner": "segments",
+          "bytes": 16384,
+          "payload": 8595,
+          "unused": 7205
+        },
+        {
+          "name": "segments_expiration",
+          "owner": "segments",
+          "bytes": 16384,
+          "payload": 8640,
+          "unused": 7160
+        },
+        {
+          "name": "segments_range",
+          "owner": "segments",
+          "bytes": 20480,
+          "payload": 10575,
+          "unused": 9309
+        },
+        {
+          "name": "sources",
+          "owner": "sources",
+          "bytes": 4096,
+          "payload": 3,
+          "unused": 4081
+        },
+        {
+          "name": "sqlite_schema",
+          "owner": "sqlite_schema",
+          "bytes": 4096,
+          "payload": 3746,
+          "unused": 163
+        },
+        {
+          "name": "tag_active_name",
+          "owner": "tag_names",
+          "bytes": 20480,
+          "payload": 11765,
+          "unused": 5659
+        },
+        {
+          "name": "tag_names",
+          "owner": "tag_names",
+          "bytes": 20480,
+          "payload": 10893,
+          "unused": 4646
+        },
+        {
+          "name": "tag_revisions",
+          "owner": "tag_revisions",
+          "bytes": 36864,
+          "payload": 24765,
+          "unused": 8995
+        },
+        {
+          "name": "tags",
+          "owner": "tags",
+          "bytes": 16384,
+          "payload": 5625,
+          "unused": 5834
+        }
+      ],
+      "receipts": 0,
+      "receiptIndexes": 0,
+      "manifest": 36864,
+      "otherIndexes": 81920,
+      "metadata": 98304,
+      "unassignedPages": 8192,
+      "bytesPer": {
+        "archivedRow": 8.311222189688747,
+        "walDataPerTailRow": 1589.85,
+        "witnessPerIdentity": 0.00007523068160915182,
+        "receiptAndIndexesPerArchived": 0,
+        "receiptAndIndexesPerExpired": 0,
+        "totalPerIdentity": 0.21810346328130567,
+        "totalPerVisible": 27.356600675331883
+      },
+      "retiredCatalogBytes": 262962
+    },
+    "drained": {
+      "rows": {
+        "identities": 54233192,
+        "live": 432380,
+        "expired": 53800812,
+        "archived": 432380,
+        "tail": 0,
+        "visible": 432380,
+        "pendingExpiration": 0
+      },
+      "files": {
+        "database": 225280,
+        "sidecars": 0,
+        "segments": 3613460,
+        "walData": 48,
+        "witness": 104,
+        "other": 0
+      },
+      "totalBytes": 3838892,
+      "activeSegmentBytes": 3613460,
+      "inactiveSegmentBytes": 0,
+      "btrees": [
+        {
+          "name": "catalogue_state",
+          "owner": "catalogue_state",
+          "bytes": 4096,
+          "payload": 6,
+          "unused": 4078
+        },
+        {
+          "name": "journal_state",
+          "owner": "journal_state",
+          "bytes": 4096,
+          "payload": 10,
+          "unused": 4074
+        },
+        {
+          "name": "masks_by_tag",
+          "owner": "revision_masks",
+          "bytes": 4096,
+          "payload": 0,
+          "unused": 4088
+        },
+        {
+          "name": "masks_expiry",
+          "owner": "revision_masks",
+          "bytes": 4096,
+          "payload": 0,
+          "unused": 4088
+        },
+        {
+          "name": "retention_state",
+          "owner": "retention_state",
+          "bytes": 4096,
+          "payload": 16,
+          "unused": 4068
+        },
+        {
+          "name": "retired_segments",
+          "owner": "retired_segments",
+          "bytes": 4096,
+          "payload": 0,
+          "unused": 4088
+        },
+        {
+          "name": "revision_guard",
+          "owner": "revision_guard",
+          "bytes": 4096,
+          "payload": 36,
+          "unused": 4048
+        },
+        {
+          "name": "revision_masks",
+          "owner": "revision_masks",
+          "bytes": 4096,
+          "payload": 0,
+          "unused": 4088
+        },
+        {
+          "name": "segments",
+          "owner": "segments",
+          "bytes": 28672,
+          "payload": 21342,
+          "unused": 6686
+        },
+        {
+          "name": "segments_compaction",
+          "owner": "segments",
+          "bytes": 16384,
+          "payload": 8977,
+          "unused": 6799
+        },
+        {
+          "name": "segments_expiration",
+          "owner": "segments",
+          "bytes": 16384,
+          "payload": 9024,
+          "unused": 6752
+        },
+        {
+          "name": "segments_range",
+          "owner": "segments",
+          "bytes": 20480,
+          "payload": 11045,
+          "unused": 8815
+        },
+        {
+          "name": "sources",
+          "owner": "sources",
+          "bytes": 4096,
+          "payload": 3,
+          "unused": 4081
+        },
+        {
+          "name": "sqlite_schema",
+          "owner": "sqlite_schema",
+          "bytes": 4096,
+          "payload": 3746,
+          "unused": 163
+        },
+        {
+          "name": "tag_active_name",
+          "owner": "tag_names",
+          "bytes": 20480,
+          "payload": 11765,
+          "unused": 5659
+        },
+        {
+          "name": "tag_names",
+          "owner": "tag_names",
+          "bytes": 20480,
+          "payload": 10893,
+          "unused": 4646
+        },
+        {
+          "name": "tag_revisions",
+          "owner": "tag_revisions",
+          "bytes": 36864,
+          "payload": 24765,
+          "unused": 8995
+        },
+        {
+          "name": "tags",
+          "owner": "tags",
+          "bytes": 16384,
+          "payload": 5625,
+          "unused": 5834
+        }
+      ],
+      "receipts": 0,
+      "receiptIndexes": 0,
+      "manifest": 36864,
+      "otherIndexes": 81920,
+      "metadata": 98304,
+      "unassignedPages": 8192,
+      "bytesPer": {
+        "archivedRow": 8.357139553170821,
+        "walDataPerTailRow": null,
+        "witnessPerIdentity": 0.000001917644825331321,
+        "receiptAndIndexesPerArchived": 0,
+        "receiptAndIndexesPerExpired": 0,
+        "totalPerIdentity": 0.07078491710390197,
+        "totalPerVisible": 8.87851426985522
+      },
+      "retiredCatalogBytes": 0
+    },
+    "compacted": {
+      "rows": {
+        "identities": 54233192,
+        "live": 432380,
+        "expired": 53800812,
+        "archived": 432380,
+        "tail": 0,
+        "visible": 432380,
+        "pendingExpiration": 0
+      },
+      "files": {
+        "database": 225280,
+        "sidecars": 0,
+        "segments": 3532742,
+        "walData": 48,
+        "witness": 104,
+        "other": 0
+      },
+      "totalBytes": 3758174,
+      "activeSegmentBytes": 3532742,
+      "inactiveSegmentBytes": 0,
+      "btrees": [
+        {
+          "name": "catalogue_state",
+          "owner": "catalogue_state",
+          "bytes": 4096,
+          "payload": 6,
+          "unused": 4078
+        },
+        {
+          "name": "journal_state",
+          "owner": "journal_state",
+          "bytes": 4096,
+          "payload": 10,
+          "unused": 4074
+        },
+        {
+          "name": "masks_by_tag",
+          "owner": "revision_masks",
+          "bytes": 4096,
+          "payload": 0,
+          "unused": 4088
+        },
+        {
+          "name": "masks_expiry",
+          "owner": "revision_masks",
+          "bytes": 4096,
+          "payload": 0,
+          "unused": 4088
+        },
+        {
+          "name": "retention_state",
+          "owner": "retention_state",
+          "bytes": 4096,
+          "payload": 16,
+          "unused": 4068
+        },
+        {
+          "name": "retired_segments",
+          "owner": "retired_segments",
+          "bytes": 4096,
+          "payload": 0,
+          "unused": 4088
+        },
+        {
+          "name": "revision_guard",
+          "owner": "revision_guard",
+          "bytes": 4096,
+          "payload": 36,
+          "unused": 4048
+        },
+        {
+          "name": "revision_masks",
+          "owner": "revision_masks",
+          "bytes": 4096,
+          "payload": 0,
+          "unused": 4088
+        },
+        {
+          "name": "segments",
+          "owner": "segments",
+          "bytes": 28672,
+          "payload": 20090,
+          "unused": 7971
+        },
+        {
+          "name": "segments_compaction",
+          "owner": "segments",
+          "bytes": 16384,
+          "payload": 8450,
+          "unused": 7359
+        },
+        {
+          "name": "segments_expiration",
+          "owner": "segments",
+          "bytes": 16384,
+          "payload": 8496,
+          "unused": 7313
+        },
+        {
+          "name": "segments_range",
+          "owner": "segments",
+          "bytes": 20480,
+          "payload": 10397,
+          "unused": 9496
+        },
+        {
+          "name": "sources",
+          "owner": "sources",
+          "bytes": 4096,
+          "payload": 3,
+          "unused": 4081
+        },
+        {
+          "name": "sqlite_schema",
+          "owner": "sqlite_schema",
+          "bytes": 4096,
+          "payload": 3746,
+          "unused": 163
+        },
+        {
+          "name": "tag_active_name",
+          "owner": "tag_names",
+          "bytes": 20480,
+          "payload": 11765,
+          "unused": 5659
+        },
+        {
+          "name": "tag_names",
+          "owner": "tag_names",
+          "bytes": 20480,
+          "payload": 10893,
+          "unused": 4646
+        },
+        {
+          "name": "tag_revisions",
+          "owner": "tag_revisions",
+          "bytes": 36864,
+          "payload": 24765,
+          "unused": 8995
+        },
+        {
+          "name": "tags",
+          "owner": "tags",
+          "bytes": 16384,
+          "payload": 5625,
+          "unused": 5834
+        }
+      ],
+      "receipts": 0,
+      "receiptIndexes": 0,
+      "manifest": 36864,
+      "otherIndexes": 81920,
+      "metadata": 98304,
+      "unassignedPages": 8192,
+      "bytesPer": {
+        "archivedRow": 8.17045654285582,
+        "walDataPerTailRow": null,
+        "witnessPerIdentity": 0.000001917644825331321,
+        "receiptAndIndexesPerArchived": 0,
+        "receiptAndIndexesPerExpired": 0,
+        "totalPerIdentity": 0.06929656657494916,
+        "totalPerVisible": 8.69183125954022
+      },
+      "retiredCatalogBytes": 0
+    },
+    "operations": {
+      "startupOrphans": 7,
+      "orphanBytes": 96513,
+      "archivePasses": 2,
+      "expiryPasses": 39,
+      "compactions": 11,
+      "rewrittenRows": 38378,
+      "peakCandidateBytes": 26415,
+      "peakRetiredInputBytes": 33838,
+      "peakOverlappingSegmentBytes": 3639875
+    },
+    "verified": {
+      "identities": 54233192,
+      "retryAttempts": 3375000,
+      "visibleRows": 432380,
+      "beforeCutoff": 53800812,
+      "coincidentRows": 0,
+      "absentValues": 14910,
+      "tags": 1000,
+      "committedSequence": 56258,
+      "retainedFromNs": "1798523814024985600",
+      "expiredIdentities": 53800812,
+      "receiptGroupsSha256": "f0e31a78cd6a2cf11cd7e844139338887e40795bdc660dc60d581b970a6ba854",
+      "tagSha256": "1b5df58bc6ce2a13fcccf44f330bc10afd0646e908769eb0c4a2f74d39d006eb",
+      "prefixSha256": "1342ce3a775a3f42bcb8ddb7d620aab9d64714f3709340adcf7cb694c06863b5"
+    },
+    "witnessPolicy": "anchored",
+    "sqlite": "3.54.1"
+  },
+  "backupManifestBytes": 631
+}

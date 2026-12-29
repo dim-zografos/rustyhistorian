@@ -1,0 +1,224 @@
+name: RustyHistorian engineering checks
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      windows11:
+        description: Run on the dedicated Windows 11 x64 runner from main
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  whitespace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check changed lines for whitespace errors
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]] || ! git cat-file -e "$BASE_SHA^{commit}"; then
+            BASE_SHA=$(git hash-object -t tree /dev/null)
+          fi
+          git diff --check "$BASE_SHA" HEAD --
+
+  documentation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+      - run: node scripts/check-docs.mjs
+      - run: node scripts/api-contract.mjs
+      - run: node --test tests/*.test.mjs benchmarks/harness/*.test.mjs
+      - run: |
+          bash -n installers/linux/package.sh
+          for script in installers/linux/post* installers/linux/prerm; do sh -n "$script"; done
+
+  dependency-policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_BUILD_JOBS: '2'
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pinned dependency policy tool
+        run: cargo install cargo-deny --version 0.22.3 --locked
+
+      - name: Verify the locked dependency graph
+        run: cargo deny --locked check
+      - run: cargo install cargo-audit --version 0.23.0 --locked
+      - run: cargo audit --file Cargo.lock
+
+  native:
+    name: Native checks (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            target: x86_64-pc-windows-msvc
+            exchange: windows
+            extension: .exe
+          - os: windows-2025
+            target: x86_64-pc-windows-msvc
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            exchange: linux
+            extension: ''
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      CARGO_BUILD_JOBS: '2'
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Cache downloaded crates only
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/registry/cache
+          key: registry-${{ matrix.os }}-${{ hashFiles('**/Cargo.lock', 'rust-toolchain.toml') }}
+
+      - name: Load the pinned toolchain
+        run: rustc --version --verbose
+
+      - name: Build and execute the dependency probe
+        run: cargo test --locked --target ${{ matrix.target }} --manifest-path tools/compatibility/Cargo.toml
+
+      - name: Check workspace formatting
+        if: runner.os == 'Linux'
+        run: cargo fmt --all -- --check
+
+      - name: Lint native workspace targets
+        run: cargo clippy --workspace --all-targets --locked --target ${{ matrix.target }} -- -D warnings
+
+      - name: Build the backend workspace
+        if: ${{ hashFiles('Cargo.toml') != '' }}
+        run: cargo build --workspace --locked --target ${{ matrix.target }}
+
+      - name: Test the backend workspace
+        if: ${{ hashFiles('Cargo.toml') != '' }}
+        run: cargo test --workspace --locked --target ${{ matrix.target }}
+
+      - name: Exercise Linux recovery fixtures without mounting or filling a filesystem
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          binary="target/${{ matrix.target }}/debug/rustyhistorian"
+          bash tests/linux-enospc-lab.sh "$binary" native smoke
+
+      - name: Prepare a synthetic backup for the other native runner
+        if: github.event_name == 'push' && github.repository == 'dim-zografos/rustyhistorian' && github.ref == 'refs/heads/main' && matrix.os != 'windows-2025'
+        shell: pwsh
+        run: |
+          $bin = 'target/${{ matrix.target }}/debug/rustyhistorian${{ matrix.extension }}'
+          node tests/native-backup-exchange.mjs produce $bin exchange-package exchange-source
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item -LiteralPath $bin -Destination exchange-package/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'push' && github.repository == 'dim-zografos/rustyhistorian' && github.ref == 'refs/heads/main' && matrix.os != 'windows-2025'
+        with:
+          path: exchange-package/
+          name: native-check-${{ matrix.exchange }}-${{ github.sha }}
+          if-no-files-found: error
+          retention-days: 1
+
+  backup-exchange:
+    needs: native
+    if: github.event_name == 'push' && github.repository == 'dim-zografos/rustyhistorian' && github.ref == 'refs/heads/main'
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux
+            source: windows
+            binary: local/rustyhistorian
+          - os: windows-2022
+            platform: windows
+            source: linux
+            binary: local/rustyhistorian.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: native-check-${{ matrix.platform }}-${{ github.sha }}
+          path: local
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: native-check-${{ matrix.source }}-${{ github.sha }}
+          path: incoming
+      - if: runner.os == 'Linux'
+        run: chmod u+x local/rustyhistorian
+      - run: node tests/native-backup-exchange.mjs verify ${{ matrix.binary }} incoming restored
+
+  windows-11:
+    name: Native checks (Windows 11 x64)
+    if: github.event_name == 'workflow_dispatch' && inputs.windows11 && github.ref == 'refs/heads/main' && github.ref_protected && github.repository_owner == 'dim-zografos'
+    environment: native-windows-lab
+    runs-on: [self-hosted, Windows, X64, historian-win11]
+    timeout-minutes: 45
+    env:
+      CARGO_BUILD_JOBS: '2'
+    steps:
+      - name: Verify the runner OS
+        shell: pwsh
+        run: |
+          $os = Get-CimInstance Win32_OperatingSystem
+          if ($os.Caption -notmatch 'Windows 11' -or [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') {
+            throw 'The historian-win11 runner must run Windows 11 x64.'
+          }
+
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Load the pinned toolchain
+        run: rustc --version --verbose
+
+      - name: Build and execute the dependency probe
+        run: cargo test --locked --target x86_64-pc-windows-msvc --manifest-path tools/compatibility/Cargo.toml
+
+      - name: Build the backend workspace
+        if: ${{ hashFiles('Cargo.toml') != '' }}
+        run: cargo build --workspace --locked --target x86_64-pc-windows-msvc
+
+      - name: Test the backend workspace
+        if: ${{ hashFiles('Cargo.toml') != '' }}
+        run: cargo test --workspace --locked --target x86_64-pc-windows-msvc

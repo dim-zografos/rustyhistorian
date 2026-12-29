@@ -1,0 +1,30 @@
+name: Request a feature
+description: Explain a concrete industrial use case
+title: "[Feature] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For security issues use the private reporting procedure in SECURITY.md.
+        Omit machine names, keys, certificate material, plant data and unredacted logs.
+  - type: textarea
+    id: detail-1
+    attributes:
+      label: Use case
+      description: What operation are you trying to perform and what is missing?
+    validations:
+      required: true
+  - type: textarea
+    id: detail-2
+    attributes:
+      label: Proposed behavior
+      description: Include requirements for time, quality, retries, permissions and recovery where relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: detail-3
+    attributes:
+      label: Alternatives
+      description: What have you tried and which tradeoffs matter?
+    validations:
+      required: false

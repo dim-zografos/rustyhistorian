@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="114" height="24" viewBox="0 0 114 24" role="img" aria-label="API v2 mTLS">
+  <title>API v2 mTLS</title>
+  <clipPath id="b"><rect width="114" height="24" rx="5"/></clipPath>
+  <g clip-path="url(#b)"><path fill="#283730" d="M0 0h114v24H0z"/><path fill="#376851" d="M58 0H114v24H58z"/></g>
+  <g font-family="Verdana,Arial,sans-serif" font-size="12" fill="white" text-anchor="middle">
+    <text x="29" y="16">API v2</text><text x="86" y="16">mTLS</text>
+  </g>
+</svg>

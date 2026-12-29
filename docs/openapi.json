@@ -1,0 +1,1734 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "RustyHistorian HTTP v2",
+    "version": "1.0.0-rc.1",
+    "contact": {
+      "name": "Dimitrios Zografos"
+    },
+    "license": {
+      "name": "Apache License 2.0",
+      "identifier": "Apache-2.0"
+    },
+    "description": "HTTP/1.1 over TLS 1.3. Certificate fingerprint roles, semantic validation and delivery rules are documented in api-v2.md."
+  },
+  "servers": [
+    {
+      "url": "https://127.0.0.1:8086"
+    }
+  ],
+  "security": [
+    {
+      "certificate": []
+    }
+  ],
+  "paths": {
+    "/v2/health": {
+      "get": {
+        "operationId": "health",
+        "summary": "Listener readiness",
+        "x-role": "registered",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "status": {
+                      "const": "ready"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Rejected request. Inspect code and retained_from_ns. See api-v2.md for retry rules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/admin/tags": {
+      "post": {
+        "operationId": "tags",
+        "summary": "Manage tag revisions",
+        "x-role": "tag_admin",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Tag"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "tags": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Tag"
+                          }
+                        }
+                      },
+                      "required": [
+                        "tags"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tag"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Rejected request. Inspect code and retained_from_ns. See api-v2.md for retry rules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/ingest": {
+      "post": {
+        "operationId": "ingest",
+        "summary": "Commit process originals atomically for one source",
+        "x-role": "collector",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Batch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipts"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Rejected request. Inspect code and retained_from_ns. See api-v2.md for retry rules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/history/frontier": {
+      "get": {
+        "operationId": "frontier",
+        "summary": "Read the expected commit sequence",
+        "x-role": "history_editor",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "expected_sequence": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]{0,19})$",
+                      "description": "Unsigned decimal"
+                    }
+                  },
+                  "required": [
+                    "expected_sequence"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Rejected request. Inspect code and retained_from_ns. See api-v2.md for retry rules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/history/write": {
+      "post": {
+        "operationId": "edit",
+        "summary": "Import originals or correct a point or exclusive range",
+        "x-role": "history_editor",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Edit"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipts"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Rejected request. Inspect code and retained_from_ns. See api-v2.md for retry rules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/history/query": {
+      "post": {
+        "operationId": "query",
+        "summary": "Read authorized tags at one snapshot",
+        "x-role": "reader",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Query"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/History"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The entire request failed. Capacity includes a 512-file and 256 MiB selection budget. Narrow the time range. No partial series or continuation token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "capacity",
+                        "response_limit"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Rejected request. Inspect code and retained_from_ns. See api-v2.md for retry rules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/operations/status": {
+      "get": {
+        "operationId": "status",
+        "summary": "Read resource and maintenance counters",
+        "x-role": "operator",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Rejected request. Inspect code and retained_from_ns. See api-v2.md for retry rules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/operations/backup": {
+      "post": {
+        "operationId": "backup",
+        "summary": "Create an online backup under the configured directory",
+        "x-role": "backup",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9-]{1,64}$"
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Captured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9-]{1,64}$"
+                    },
+                    "committed_sequence": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]{0,19})$",
+                      "description": "Unsigned decimal"
+                    },
+                    "archived_sequence": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]{0,19})$",
+                      "description": "Unsigned decimal"
+                    },
+                    "copied_bytes": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]{0,19})$",
+                      "description": "Unsigned decimal"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "committed_sequence",
+                    "archived_sequence",
+                    "copied_bytes"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Rejected request. Inspect code and retained_from_ns. See api-v2.md for retry rules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "certificate": {
+        "type": "mutualTLS"
+      }
+    },
+    "schemas": {
+      "Range": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "start_ns": {
+            "type": "string",
+            "pattern": "^(0|-?[1-9][0-9]{0,18})$",
+            "description": "Signed 64-bit decimal"
+          },
+          "end_ns": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^(0|-?[1-9][0-9]{0,18})$",
+                "description": "Signed 64-bit decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "start_ns"
+        ]
+      },
+      "Position": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sequence": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive signed 64-bit identifier"
+          },
+          "row": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sequence",
+          "row"
+        ]
+      },
+      "Metadata": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "engineering_unit": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "Tag": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "definition": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "description": "Positive signed 64-bit identifier"
+              },
+              "source": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "description": "Positive signed 64-bit identifier"
+              },
+              "kind": {
+                "enum": [
+                  "float",
+                  "signed",
+                  "unsigned",
+                  "text",
+                  "boolean"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "source",
+              "kind"
+            ]
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive signed 64-bit identifier"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/Metadata"
+          },
+          "retired": {
+            "type": "boolean"
+          },
+          "changed_ns": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^(0|-?[1-9][0-9]{0,18})$",
+                "description": "Signed 64-bit decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "definition",
+          "revision",
+          "metadata",
+          "retired",
+          "changed_ns"
+        ]
+      },
+      "TagRequest": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "operation": {
+                "const": "search"
+              },
+              "contains": {
+                "type": "string"
+              },
+              "max_rows": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4096
+              }
+            },
+            "required": [
+              "operation",
+              "contains",
+              "max_rows"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "operation": {
+                "const": "read"
+              },
+              "tag": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "description": "Positive signed 64-bit identifier"
+              },
+              "revision": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]{0,18}$",
+                    "description": "Positive signed 64-bit identifier"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "operation",
+              "tag"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "operation": {
+                "const": "create"
+              },
+              "tag": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "description": "Positive signed 64-bit identifier"
+              },
+              "source": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "description": "Positive signed 64-bit identifier"
+              },
+              "kind": {
+                "enum": [
+                  "float",
+                  "signed",
+                  "unsigned",
+                  "text",
+                  "boolean"
+                ]
+              },
+              "metadata": {
+                "$ref": "#/components/schemas/Metadata"
+              }
+            },
+            "required": [
+              "operation",
+              "tag",
+              "source",
+              "kind",
+              "metadata"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "operation": {
+                "const": "update"
+              },
+              "tag": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "description": "Positive signed 64-bit identifier"
+              },
+              "expected_revision": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "description": "Positive signed 64-bit identifier"
+              },
+              "metadata": {
+                "$ref": "#/components/schemas/Metadata"
+              }
+            },
+            "required": [
+              "operation",
+              "tag",
+              "expected_revision",
+              "metadata"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "operation": {
+                "const": "retire"
+              },
+              "tag": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "description": "Positive signed 64-bit identifier"
+              },
+              "expected_revision": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "description": "Positive signed 64-bit identifier"
+              }
+            },
+            "required": [
+              "operation",
+              "tag",
+              "expected_revision"
+            ]
+          }
+        ]
+      },
+      "Value": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "float"
+              },
+              "value": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "type",
+              "value"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "signed"
+              },
+              "value": {
+                "type": "string",
+                "pattern": "^(0|-?[1-9][0-9]{0,18})$",
+                "description": "Signed 64-bit decimal"
+              }
+            },
+            "required": [
+              "type",
+              "value"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "unsigned"
+              },
+              "value": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,19})$",
+                "description": "Unsigned decimal"
+              }
+            },
+            "required": [
+              "type",
+              "value"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "text"
+              },
+              "value": {
+                "type": "string",
+                "description": "At most 16384 UTF-8 bytes"
+              }
+            },
+            "required": [
+              "type",
+              "value"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "boolean"
+              },
+              "value": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "type",
+              "value"
+            ]
+          }
+        ]
+      },
+      "Quality": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "class": {
+            "enum": [
+              "good",
+              "bad",
+              "uncertain",
+              "unknown"
+            ]
+          },
+          "original": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "scheme": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_.:-]+$",
+                    "maxLength": 64
+                  },
+                  "code": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 4294967295
+                  },
+                  "mapping_revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4294967295
+                  }
+                },
+                "required": [
+                  "scheme",
+                  "code",
+                  "mapping_revision"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "class"
+        ]
+      },
+      "Event": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tag": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive signed 64-bit identifier"
+          },
+          "event_id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_.:-]+$",
+            "maxLength": 128
+          },
+          "event_time": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "unix_nanos": {
+                "type": "string",
+                "pattern": "^(0|-?[1-9][0-9]{0,18})$",
+                "description": "Signed 64-bit decimal"
+              },
+              "precision": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9
+              },
+              "offset_minutes": {
+                "oneOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -1439,
+                    "maximum": 1439
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "unix_nanos",
+              "precision"
+            ]
+          },
+          "value": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Value"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quality": {
+            "$ref": "#/components/schemas/Quality"
+          }
+        },
+        "required": [
+          "tag",
+          "event_id",
+          "event_time",
+          "quality"
+        ]
+      },
+      "Batch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive signed 64-bit identifier"
+          },
+          "epoch": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive signed 64-bit identifier"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Event"
+            },
+            "minItems": 1,
+            "maxItems": 4096
+          }
+        },
+        "required": [
+          "source",
+          "epoch",
+          "events"
+        ]
+      },
+      "Receipts": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "receipts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "event_id": {
+                  "type": "string"
+                },
+                "position": {
+                  "$ref": "#/components/schemas/Position"
+                },
+                "received_ns": {
+                  "type": "string",
+                  "pattern": "^(0|-?[1-9][0-9]{0,18})$",
+                  "description": "Signed 64-bit decimal"
+                },
+                "replayed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "event_id",
+                "position",
+                "received_ns",
+                "replayed"
+              ]
+            }
+          }
+        },
+        "required": [
+          "receipts"
+        ]
+      },
+      "Edit": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "operation": {
+                "const": "import_original"
+              },
+              "batch": {
+                "$ref": "#/components/schemas/Batch"
+              }
+            },
+            "required": [
+              "operation",
+              "batch"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "operation": {
+                "const": "correct"
+              },
+              "batch": {
+                "$ref": "#/components/schemas/Batch"
+              },
+              "expected_sequence": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,19})$",
+                "description": "Unsigned decimal"
+              },
+              "end_ns": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^(0|-?[1-9][0-9]{0,18})$",
+                    "description": "Signed 64-bit decimal"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "operation",
+              "batch",
+              "expected_sequence",
+              "reason"
+            ]
+          }
+        ]
+      },
+      "Observation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive signed 64-bit identifier"
+          },
+          "epoch": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive signed 64-bit identifier"
+          },
+          "event": {
+            "$ref": "#/components/schemas/Event"
+          },
+          "position": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "received_ns": {
+            "type": "string",
+            "pattern": "^(0|-?[1-9][0-9]{0,18})$",
+            "description": "Signed 64-bit decimal"
+          },
+          "metadata_revision": {
+            "type": "string",
+            "pattern": "^(0|-?[1-9][0-9]{0,18})$",
+            "description": "Signed 64-bit decimal"
+          },
+          "operation": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "const": "import"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "const": "revision"
+                  },
+                  "actor": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "last_ns": {
+                    "type": "string",
+                    "pattern": "^(0|-?[1-9][0-9]{0,18})$",
+                    "description": "Signed 64-bit decimal"
+                  },
+                  "rows": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "actor",
+                  "reason",
+                  "last_ns",
+                  "rows"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "source",
+          "epoch",
+          "event",
+          "position",
+          "received_ns",
+          "metadata_revision"
+        ]
+      },
+      "Query": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "mode": {
+                "const": "compare"
+              },
+              "tag": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "description": "Positive signed 64-bit identifier"
+              },
+              "range": {
+                "$ref": "#/components/schemas/Range"
+              },
+              "max_rows": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4096
+              }
+            },
+            "required": [
+              "mode",
+              "tag",
+              "range",
+              "max_rows"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "mode": {
+                "const": "multi_raw"
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,18}$",
+                  "description": "Positive signed 64-bit identifier"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              },
+              "range": {
+                "$ref": "#/components/schemas/Range"
+              },
+              "max_rows_per_tag": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4096
+              },
+              "version": {
+                "enum": [
+                  "original",
+                  "latest"
+                ],
+                "default": "latest"
+              }
+            },
+            "required": [
+              "mode",
+              "tags",
+              "range",
+              "max_rows_per_tag"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "mode": {
+                "const": "raw"
+              },
+              "tag": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "description": "Positive signed 64-bit identifier"
+              },
+              "range": {
+                "$ref": "#/components/schemas/Range"
+              },
+              "max_rows": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4096
+              },
+              "after": {
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "version": {
+                "enum": [
+                  "original",
+                  "latest"
+                ],
+                "default": "latest"
+              }
+            },
+            "required": [
+              "mode",
+              "tag",
+              "range",
+              "max_rows"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "mode": {
+                "const": "first"
+              },
+              "tag": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "description": "Positive signed 64-bit identifier"
+              },
+              "range": {
+                "$ref": "#/components/schemas/Range"
+              },
+              "version": {
+                "enum": [
+                  "original",
+                  "latest"
+                ],
+                "default": "latest"
+              }
+            },
+            "required": [
+              "mode",
+              "tag",
+              "range"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "mode": {
+                "const": "latest"
+              },
+              "tag": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "description": "Positive signed 64-bit identifier"
+              },
+              "range": {
+                "$ref": "#/components/schemas/Range"
+              },
+              "version": {
+                "enum": [
+                  "original",
+                  "latest"
+                ],
+                "default": "latest"
+              }
+            },
+            "required": [
+              "mode",
+              "tag",
+              "range"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "mode": {
+                "const": "aggregate"
+              },
+              "tag": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "description": "Positive signed 64-bit identifier"
+              },
+              "range": {
+                "$ref": "#/components/schemas/Range"
+              },
+              "max_samples": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4096
+              },
+              "version": {
+                "enum": [
+                  "original",
+                  "latest"
+                ],
+                "default": "latest"
+              }
+            },
+            "required": [
+              "mode",
+              "tag",
+              "range",
+              "max_samples"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "mode": {
+                "const": "time_weighted"
+              },
+              "tag": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "description": "Positive signed 64-bit identifier"
+              },
+              "range": {
+                "$ref": "#/components/schemas/Range"
+              },
+              "max_hold_ns": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "description": "Positive signed 64-bit identifier"
+              },
+              "max_samples": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4096
+              },
+              "version": {
+                "enum": [
+                  "original",
+                  "latest"
+                ],
+                "default": "latest"
+              }
+            },
+            "required": [
+              "mode",
+              "tag",
+              "range",
+              "max_hold_ns",
+              "max_samples"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "mode": {
+                "const": "interpolated"
+              },
+              "tag": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "description": "Positive signed 64-bit identifier"
+              },
+              "at_ns": {
+                "type": "string",
+                "pattern": "^(0|-?[1-9][0-9]{0,18})$",
+                "description": "Signed 64-bit decimal"
+              },
+              "max_gap_ns": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "description": "Positive signed 64-bit identifier"
+              },
+              "max_samples": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4096
+              },
+              "version": {
+                "enum": [
+                  "original",
+                  "latest"
+                ],
+                "default": "latest"
+              }
+            },
+            "required": [
+              "mode",
+              "tag",
+              "at_ns",
+              "max_gap_ns",
+              "max_samples"
+            ]
+          }
+        ]
+      },
+      "History": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "original": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Observation"
+                }
+              },
+              "latest": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Observation"
+                }
+              }
+            },
+            "required": [
+              "original",
+              "latest"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "series": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Observation"
+                  }
+                }
+              }
+            },
+            "required": [
+              "series"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "rows": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Observation"
+                }
+              },
+              "next": {
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "rows",
+              "next"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "observation": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Observation"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "observation"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "at_ns": {
+                "type": "string",
+                "pattern": "^(0|-?[1-9][0-9]{0,18})$",
+                "description": "Signed 64-bit decimal"
+              },
+              "status": {
+                "enum": [
+                  "valid",
+                  "partial",
+                  "missing",
+                  "invalid"
+                ]
+              },
+              "value": {
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "observed": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Observation"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "at_ns",
+              "status",
+              "value",
+              "observed"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "range": {
+                "$ref": "#/components/schemas/Range"
+              },
+              "status": {
+                "enum": [
+                  "valid",
+                  "partial",
+                  "missing",
+                  "invalid"
+                ]
+              },
+              "average": {
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "covered_ns": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,19})$",
+                "description": "Unsigned decimal"
+              },
+              "invalid_ns": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,19})$",
+                "description": "Unsigned decimal"
+              },
+              "missing_ns": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,19})$",
+                "description": "Unsigned decimal"
+              }
+            },
+            "required": [
+              "range",
+              "status",
+              "average",
+              "covered_ns",
+              "invalid_ns",
+              "missing_ns"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "range": {
+                "$ref": "#/components/schemas/Range"
+              },
+              "status": {
+                "enum": [
+                  "valid",
+                  "partial",
+                  "missing",
+                  "invalid"
+                ]
+              },
+              "eligible": {
+                "type": "integer"
+              },
+              "excluded": {
+                "type": "integer"
+              },
+              "minimum": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Observation"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "maximum": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Observation"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "average": {
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "range",
+              "status",
+              "eligible",
+              "excluded",
+              "minimum",
+              "maximum",
+              "average"
+            ]
+          }
+        ]
+      },
+      "Status": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "uptime_seconds": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,19})$",
+            "description": "Unsigned decimal"
+          },
+          "configuration": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "load": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "ingest": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "queries": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "maintenance": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "storage": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "uptime_seconds",
+          "configuration",
+          "load",
+          "ingest",
+          "queries",
+          "maintenance",
+          "storage"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "retained_from_ns": {
+            "type": "string",
+            "pattern": "^(0|-?[1-9][0-9]{0,18})$",
+            "description": "Signed 64-bit decimal"
+          }
+        },
+        "required": [
+          "code"
+        ]
+      }
+    }
+  }
+}

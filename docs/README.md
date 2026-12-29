@@ -1,0 +1,38 @@
+# RustyHistorian documentation
+
+Start with the [local pressure example](../README.md#quick-start). It exercises a disposable instance, including retry and recovery. For an installed evaluation, use the platform instructions and keep the data directory separate from the executable.
+
+## Set up a node
+
+| Task | Guide |
+|---|---|
+| Getting started | [First measurement and restore](../README.md#quick-start) |
+| Installation | [Windows](release/INSTALL.md#windows) · [Ubuntu](release/INSTALL.md#ubuntu) · [Provisioning](release/INSTALL.md#provision-a-new-store) |
+| Configuration | [Settings, defaults and limits](operations.md#configuration) · [Example JSON](../examples/server.example.json) |
+| Security | [Trust boundaries](../SECURITY.md) · [Certificate replacement](release/INSTALL.md#certificate-replacement) |
+
+## Connect and read data
+
+| Task | Guide |
+|---|---|
+| Industrial data model | [Tags, quality and versions](operations.md#tags-and-data-quality) · [Glossary](../GLOSSARY.md) |
+| Data ingestion | [Roles, batches and corrections](design/api-v2.md#roles-and-routes) · [Original sample](../examples/original.json) |
+| Historical retrieval | [Version selection](design/api-v2.md#reading-a-version) · [Comparison and calculations](design/api-v2.md#comparing-and-calculating) · [Query limits](design/api-v2.md#bounded-history-requests) |
+| API reference | [HTTPS v2](design/api-v2.md) · [OpenAPI 3.1](openapi.json) · [Client examples](design/api-v2.md#client-examples) |
+| Store & Forward | [Collector outbox](design/api-v2.md#collector-store--forward) · [Failures and retries](design/api-v2.md#failures-and-retries) |
+
+## Operate and recover
+
+| Task | Guide |
+|---|---|
+| Administration and monitoring | [Console roles and counters](operations.md#administration-and-monitoring) · [Trusted local commands](design/foreground.md) |
+| Retention and compaction | [Expiry and file lifecycle](operations.md#retention-and-compaction) |
+| Backup and restore | [Capture and recovery protocol](design/backup-restore.md) · [Operator commands](release/INSTALL.md#administration-and-recovery) |
+| Performance and storage sizing | [Measured workload](../benchmarks/release-candidate.md#remapped-windows-package-qualification) · [Capacity planning](operations.md#storage-sizing) |
+| Incident response | [Troubleshooting](operations.md#troubleshooting) · [Upgrade and disaster recovery](operations.md#upgrade-and-disaster-recovery) |
+
+## Understand and contribute
+
+- [Architecture](design/architecture.md) · [Durability contract](adr/0003-durable-acknowledgement.md) · [Version visibility](adr/0030-revision-visibility.md) · [WAL recovery](adr/0033-witness-reclamation.md)
+- [Build and test](release/developer.md) · [Contributing](../CONTRIBUTING.md) · [Conduct](../CODE_OF_CONDUCT.md) · [Security reports](../SECURITY.md#report-privately)
+- [Qualification](release/qualification.md) · [Release gates](release/checklist.md) · [Draft release](release/draft.md) · [Changelog](../CHANGELOG.md) · [Roadmap](../ROADMAP.md)

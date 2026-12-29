@@ -1,0 +1,64 @@
+<!doctype html>
+<!-- Copyright 2026 Dimitrios Zografos
+     SPDX-License-Identifier: Apache-2.0 -->
+
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Compare history · RustyHistorian</title>
+  <link rel="stylesheet" href="/history/style.css">
+  <script src="/history/view.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">__BRAND_MARK__</span>
+      <div><strong>RustyHistorian</strong><small>Industrial historian</small></div>
+    </div>
+    <nav aria-label="History">
+      <a href="#history-query" aria-current="page"><span class="nav-marker"></span>Compare history</a>
+    </nav>
+    <div class="identity"><span class="identity-marker"></span>History reader</div>
+  </aside>
+  <div class="workspace">
+    <header class="topbar"><span>History</span><output id="connection" role="status">Ready</output></header>
+    <main>
+      <div class="page-heading">
+        <div>
+          <h1>Compare history</h1>
+          <p>Inspect original and corrected observations for one tag at the same commit.</p>
+        </div>
+      </div>
+      <form class="panel" id="history-query">
+        <label>Tag ID<input id="tag" required pattern="[1-9][0-9]{0,18}" inputmode="numeric" placeholder="Tag number"></label>
+        <label>Start · UTC ns<input id="start" required pattern="-?[0-9]{1,19}" spellcheck="false"></label>
+        <label>End · UTC ns, exclusive<input id="end" required pattern="-?[0-9]{1,19}" spellcheck="false"></label>
+        <button class="button primary" type="submit">Compare</button>
+      </form>
+      <p class="search-status" id="message" aria-live="polite">Enter a tag ID or edit the last minute of UTC event time. The limit is 512 rows per version.</p>
+      <section id="results" class="panel" hidden aria-labelledby="results-title">
+        <div class="panel-heading">
+          <h2 id="results-title">Observations</h2>
+          <label><input id="changes" type="checkbox"> Only differences</label>
+        </div>
+        <div id="trend" hidden>
+          <p class="legend"><span>Original</span><span>Latest</span>Good numeric values · observed points only</p>
+          <svg id="plot" viewBox="0 0 920 205" role="img" aria-label="Observed numeric values over the requested interval"></svg>
+        </div>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Version comparison">
+          <table>
+            <thead><tr><th scope="col">Event time · UTC</th><th scope="col">Original</th><th scope="col">Latest</th><th scope="col">Change</th></tr></thead>
+            <tbody id="values"></tbody>
+          </table>
+        </div>
+        <p id="empty" class="search-status" hidden></p>
+      </section>
+    </main>
+    <details class="about">
+      <summary>About RustyHistorian</summary>
+      <p>Created by Dimitrios Zografos · Apache-2.0 · HTTPS API v2</p>
+    </details>
+  </div>
+</body>
+</html>

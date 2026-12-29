@@ -1,0 +1,11 @@
+# ADR 0034 · Coalesce identical coverage in the captured revision view
+
+Engineering preview. Amends [ADR 0030](0030-revision-visibility.md). No change to the API envelope, WAL, immutable history or revision guard.
+
+The previous 4,096 bound conflated candidate count with the complexity of the interval sweep. A series of 65 edits of the same 64 instants was rejected even though it has just 64 distinct intervals. A guard is still necessary under the writer and for query memory.
+
+Retrieve at most 16,384 matching candidates plus an overflow sentinel across catalogue and WAL for one tag at the captured sequence, range and retention fence. This caps returned candidate materialization, not SQLite visits to nonmatching rows. Sort by start, inclusive end and descending commit position. Keep the highest position for each identical pair of endpoints only for this query. It dominates all earlier positions everywhere they apply. Any other partially overlapping edit competes with that winner in the existing interval sweep. Never combine adjacent starts or synthesize anchors.
+
+Limit the sweep to 4,096 distinct intervals. Reject the complete LATEST query when either limit is exceeded. ORIGINAL is unaffected. Writing an edit remains independent of this read budget. A dense point can exceed the candidate cap even with a narrow time range. Operators must retain the original store. No corrective edits are dropped, approximated or hidden by a truncated scan. Test exact and one-over limits, an already captured cut, expiry of the first start of an interval, late originals, publication and restart.
+
+Keep the (tag_id, last_ns) and expiry indexes and the bounded in-memory WAL mask index. A covering interval index duplicates keys and increases FULL publication cost. Physical removal of dominated entries would break older paginated cuts and exact operation retries, and merging intervals could change raw starts or audit provenance. Prefer disposable query-time reduction while measuring both index traversal and lock cost. Future indexing needs mixed sparse, repeated, out-of-order and concurrent workloads. The density harness exercises archive, mixed, reopen and overflow cases. It cannot establish multi-tag capacity.

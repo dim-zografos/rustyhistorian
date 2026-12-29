@@ -1,0 +1,11 @@
+#!/bin/sh
+# Copyright 2026 Dimitrios Zografos
+# SPDX-License-Identifier: Apache-2.0
+
+set -eu
+if [ -d /run/systemd/system ]; then
+    case "$1" in
+        remove) systemctl disable --now rustyhistorian.service ;;
+        upgrade) systemctl stop rustyhistorian.service ;;
+    esac
+fi

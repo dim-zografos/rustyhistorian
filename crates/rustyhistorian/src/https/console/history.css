@@ -1,0 +1,30 @@
+/* Copyright 2026 Dimitrios Zografos
+ * SPDX-License-Identifier: Apache-2.0 */
+
+#history-query { display: grid; grid-template-columns: minmax(100px, 1fr) repeat(2, minmax(210px, 1.65fr)) auto; align-items: end; gap: 14px; }
+#history-query label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
+#history-query input, td { font-variant-numeric: tabular-nums; }
+#results { margin-top: 20px; }
+#results .panel-heading { flex-wrap: wrap; gap: 12px; }
+#results label { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+#changes { width: 16px; height: 16px; min-height: 0; accent-color: var(--accent); }
+#values td { vertical-align: top; min-width: 135px; max-width: 340px; overflow-wrap: anywhere; }
+#values td:first-child { white-space: nowrap; }
+#values small { color: var(--muted); display: block; margin-top: 3px; }
+#values details { margin-top: 4px; font-size: 13px; }
+#values summary { cursor: pointer; color: var(--green); }
+#values .changed { background: #fff6ef; }
+#values .changed td:last-child, #values .invalid { color: var(--accent); }
+#trend { margin-bottom: 18px; }
+.legend { display: flex; gap: 15px; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
+.legend span { font-weight: 600; display: flex; align-items: center; gap: 6px; color: var(--green); }
+.legend span + span { color: var(--accent); }
+.legend span::before { content: ""; border: 2px solid currentColor; border-radius: 50%; width: 7px; height: 7px; }
+.legend span + span::before { background: currentColor; width: 5px; height: 5px; }
+#plot { display: block; width: 100%; max-height: 280px; margin-top: 10px; }
+#plot text { fill: var(--muted); font: 12px "Segoe UI", sans-serif; }
+#plot line { stroke: var(--line); }
+#plot .original { fill: none; stroke: var(--green); stroke-width: 1.5px; }
+#plot .latest { fill: var(--accent); }
+@media (max-width: 1070px) { #history-query { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 760px) { #history-query { grid-template-columns: 1fr; } }

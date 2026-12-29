@@ -1,0 +1,21 @@
+#!/bin/sh
+# Copyright 2026 Dimitrios Zografos
+# SPDX-License-Identifier: Apache-2.0
+
+set -eu
+if [ "$1" = configure ]; then
+    if ! getent passwd rustyhistorian >/dev/null; then
+        adduser --system --group --no-create-home --home /var/lib/rustyhistorian --shell /usr/sbin/nologin rustyhistorian
+    fi
+    [ "$(id -gn rustyhistorian)" = rustyhistorian ] && [ "$(id -u rustyhistorian)" -gt 0 ] &&
+        [ "$(id -u rustyhistorian)" -lt 1000 ] &&
+        [ "$(getent passwd rustyhistorian | cut -d: -f6-7)" = /var/lib/rustyhistorian:/usr/sbin/nologin ] ||
+        { echo 'Unexpected existing service identity' >&2; exit 1; }
+    for dir in /etc/rustyhistorian /var/lib/rustyhistorian; do
+        if [ -L "$dir" ]; then echo 'Refusing symlink' >&2; exit 1; fi
+    done
+    install -d -o root -g rustyhistorian -m 0750 /etc/rustyhistorian
+    install -d -o rustyhistorian -g rustyhistorian -m 0700 /var/lib/rustyhistorian
+    if [ -d /run/systemd/system ]; then systemctl daemon-reload; fi
+    echo 'Confirm configuration, credentials and recovery before enabling or restarting rustyhistorian.service.'
+fi

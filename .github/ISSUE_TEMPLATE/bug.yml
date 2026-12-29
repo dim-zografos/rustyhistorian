@@ -1,0 +1,30 @@
+name: Report a bug
+description: Describe a reproducible failure with synthetic data
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For security issues use the private reporting procedure in SECURITY.md.
+        Omit machine names, keys, certificate material, plant data and unredacted logs.
+  - type: textarea
+    id: detail-1
+    attributes:
+      label: Environment
+      description: Version or commit, operating system, filesystem, native or virtual host and service mode.
+    validations:
+      required: true
+  - type: textarea
+    id: detail-2
+    attributes:
+      label: Steps to reproduce
+      description: Use a fresh store, synthetic readings and the smallest possible sequence. Include the relevant history version and time range.
+    validations:
+      required: true
+  - type: textarea
+    id: detail-3
+    attributes:
+      label: Expected and observed results
+      description: Include frequency and whether the client received an acknowledgement. Report possible security problems privately.
+    validations:
+      required: true

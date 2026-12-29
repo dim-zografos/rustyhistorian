@@ -1,0 +1,56 @@
+{
+  "qualification": false,
+  "lab": "mixed-win32-UjL5TH",
+  "scope": "Surviving rows only. Missing client trace. No delivery or throughput claim.",
+  "binarySha256": "e37ea8ec8bafbc3e4313d7636a430fb2b9244adf138b93e4782014bc5ac64a8e",
+  "node": "v26.15.1",
+  "platform": "win32",
+  "sourceState": {
+    "bytes": 10751529,
+    "sha256": "30d020694abe8e8f737e05b52cfde18c1f53d05b4846872779d5a98bf6b2c696"
+  },
+  "sourceBackup": {
+    "bytes": 10084660,
+    "sha256": "0eff00489eebc368ab4f1f2cbf31c4a96bf042edc149d0ea6e67f27e2ea946e1"
+  },
+  "inferredBaseNs": {
+    "live": "1798525053594000000",
+    "historical": "1798525052616000000"
+  },
+  "midpoint": {
+    "storage": {
+      "committed_sequence": 56258,
+      "archived_sequence": 56253,
+      "journal_events": 477941,
+      "expired_identities": 53755251,
+      "retained_from_ns": "1798526837936250800",
+      "active_segments": 214,
+      "archived_rows": 473121,
+      "retired_segments": 13,
+      "active_archive_bytes": 4039690
+    },
+    "identities": 54233192,
+    "visible": 471350,
+    "nullValues": 16252,
+    "rowsSha256": "b9520c0f0b7e728eb77d4e9723ef1cc81fd3bcf7698997a3bf1404fed6828318",
+    "tagsSha256": "1e52afc5d9e2155b6b634360eee61683fe973f95e1476ff5882e569495908e16"
+  },
+  "reopened": {
+    "storage": {
+      "committed_sequence": 84810,
+      "archived_sequence": 84801,
+      "journal_events": 470089,
+      "expired_identities": 81287231,
+      "retained_from_ns": "1798527752423340600",
+      "active_segments": 204,
+      "archived_rows": 461413,
+      "retired_segments": 6,
+      "active_archive_bytes": 3884428
+    },
+    "identities": 81757320,
+    "visible": 446032,
+    "nullValues": 15381,
+    "rowsSha256": "9efda0d3c7409287ff21a48266075b5b11ff18023a46c102139a667e614c2d71",
+    "tagsSha256": "1e52afc5d9e2155b6b634360eee61683fe973f95e1476ff5882e569495908e16"
+  }
+}

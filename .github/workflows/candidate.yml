@@ -1,0 +1,168 @@
+name: Build private candidate
+on:
+  workflow_dispatch:
+    inputs:
+      attest:
+        type: boolean
+        description: Create GitHub provenance after separate owner approval for external attestation
+        default: false
+        required: false
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    if: github.event_name == 'workflow_dispatch' && github.repository_owner == 'dim-zografos' && github.ref == 'refs/tags/v1.0.0-rc.1' && github.ref_protected
+    environment: candidate-review
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux
+            binary: target/release/rustyhistorian
+          - os: windows-2022
+            platform: windows
+            binary: target/release/rustyhistorian.exe
+    runs-on: ${{ matrix.os }}
+    env:
+      CARGO_BUILD_JOBS: '2'
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+      - run: node scripts/verify-release-ref.mjs
+      - run: node --test tests/identity.test.mjs tests/presentation.test.mjs tests/release-assets.test.mjs
+      - run: rustc -vV
+      - run: cargo fetch --locked
+      - name: Build with remapped Rust and native source paths
+        shell: pwsh
+        run: |
+          ./scripts/Set-ReleasePaths.ps1
+          cargo build --workspace --locked --release
+      - run: node scripts/check-docs.mjs
+      - run: node scripts/api-contract.mjs
+      - run: node examples/quickstart.mjs
+      - name: Check examples against native Linux
+        if: runner.os == 'Linux'
+        run: node examples/quickstart.mjs ${{ matrix.binary }} openssl --clients
+      - run: node tests/service-fixture-smoke.mjs ${{ matrix.binary }}
+      - run: node tests/history-file-limit.mjs ${{ matrix.binary }}
+      - run: node tests/installed-client-smoke.mjs ${{ matrix.binary }}
+      - run: node tests/tls-rotation.mjs ${{ matrix.binary }}
+      - name: Package native Windows payload and validate embedded cabinet and ZIP
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./installers/windows/package.ps1
+      - name: Package Ubuntu and verify both extractions
+        if: runner.os == 'Linux'
+        env:
+          RUSTYHISTORIAN_DEB_EMAIL: ${{ vars.RUSTYHISTORIAN_DEB_EMAIL }}
+        run: |
+          export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          bash installers/linux/package.sh
+      - name: Verify manifest and dependency closure and stage platform-specific release names
+        run: node scripts/release-assets.mjs dist/${{ matrix.platform }} delivery
+      - name: Produce a synthetic backup with archived and live measurements
+        run: node tests/native-backup-exchange.mjs produce ${{ matrix.binary }} exchange-package exchange-source
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: exchange-package/
+          name: exchange-${{ matrix.platform }}-${{ github.sha }}
+          if-no-files-found: error
+          retention-days: 1
+      - name: Retain unsigned candidate for review only
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dist/${{ matrix.platform }}/*
+          name: rustyhistorian-${{ github.ref_name }}-${{ matrix.platform }}-${{ github.sha }}
+          if-no-files-found: error
+          retention-days: 7
+      - name: Keep a separate private download set
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: delivery/
+          name: delivery-${{ matrix.platform }}-${{ github.sha }}
+          if-no-files-found: error
+          retention-days: 7
+
+  exchange:
+    needs: packages
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux
+            source: windows
+            binary: candidate/rustyhistorian
+          - os: windows-2022
+            platform: windows
+            source: linux
+            binary: candidate/rustyhistorian.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+      - run: node scripts/verify-release-ref.mjs
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rustyhistorian-${{ github.ref_name }}-${{ matrix.platform }}-${{ github.sha }}
+          path: candidate
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: exchange-${{ matrix.source }}-${{ github.sha }}
+          path: incoming
+      - if: runner.os == 'Linux'
+        run: chmod u+x candidate/rustyhistorian
+      - run: node scripts/verify-package.mjs candidate --clean-paths
+      - name: Verify backup produced on the other operating system
+        run: node tests/native-backup-exchange.mjs verify ${{ matrix.binary }} incoming restored
+
+  provenance:
+    needs: exchange
+    if: inputs.attest && github.ref == 'refs/tags/v1.0.0-rc.1' && github.ref_protected
+    environment: candidate-attestation
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+      attestations: write
+    strategy:
+      matrix:
+        platform: [windows, linux]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rustyhistorian-${{ github.ref_name }}-${{ matrix.platform }}-${{ github.sha }}
+          path: candidate
+      - name: Check bytes of the same-run bundle before attestation
+        working-directory: candidate
+        run: sha256sum --strict -c SHA256SUMS
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: delivery-${{ matrix.platform }}-${{ github.sha }}
+          path: delivery
+      - name: Verify platform-specific download names
+        working-directory: delivery
+        run: sha256sum --strict -c *-SHA256SUMS
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            delivery/*
+            candidate/rustyhistorian${{ matrix.platform == 'windows' && '.exe' || '' }}
+          create-storage-record: false

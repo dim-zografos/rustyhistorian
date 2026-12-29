@@ -1,0 +1,32 @@
+# Copyright 2026 Dimitrios Zografos
+# SPDX-License-Identifier: Apache-2.0
+
+[Unit]
+Description=RustyHistorian industrial historian
+After=network.target
+StartLimitIntervalSec=120s
+StartLimitBurst=5
+
+[Service]
+Type=notify
+NotifyAccess=main
+User=rustyhistorian
+Group=rustyhistorian
+StateDirectory=rustyhistorian
+StateDirectoryMode=0700
+# Provision once with rustyhistorian init. Restarts only recover the existing state.
+ExecStart=/usr/bin/rustyhistorian serve /var/lib/rustyhistorian /etc/rustyhistorian/server.json
+Restart=on-failure
+RestartSec=5s
+TimeoutStartSec=120s
+TimeoutStopSec=30s
+UMask=0077
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

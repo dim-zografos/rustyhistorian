@@ -1,0 +1,1 @@
+{"source":"1","epoch":"1","events":[{"tag":"8","event_id":"line-8-0","event_time":{"unix_nanos":"1735689600000000000","precision":9,"offset_minutes":0},"value":{"type":"float","value":5.2},"quality":{"class":"good","original":{"scheme":"source","code":192,"mapping_revision":1}}}]}

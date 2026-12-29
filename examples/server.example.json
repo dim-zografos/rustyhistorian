@@ -1,0 +1,13 @@
+{
+  "listen":"127.0.0.1:8086",
+  "server_certificate":"server-chain.pem",
+  "server_key":"server-key.pem",
+  "client_ca":"client-ca.pem",
+  "archive_interval_ms":2500,
+  "ingest_group_window_ms":2,
+  "query_timeout_ms":8000,
+  "clients":[
+    {"certificate_sha256":"<collector DER hash>","permission":{"role":"collector","source":"1"}},
+    {"certificate_sha256":"<reader DER hash>","permission":{"role":"reader","tags":["8"]}}
+  ]
+}

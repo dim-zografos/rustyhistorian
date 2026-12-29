@@ -1,0 +1,184 @@
+<!doctype html>
+<!-- Copyright 2026 Dimitrios Zografos
+     SPDX-License-Identifier: Apache-2.0 -->
+
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RustyHistorian Administration</title>
+  <link rel="stylesheet" href="/admin/style.css">
+  <script src="/admin/view.js" defer></script>
+</head>
+<body data-view="__VIEW__">
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">__BRAND_MARK__</span>
+      <div><strong>RustyHistorian</strong><small>Industrial historian</small></div>
+    </div>
+    <nav aria-label="Administration">
+      <a href="#operations" class="view-operations" aria-current="page"><span class="nav-marker"></span>Operations</a>
+      <a href="#registry" class="view-registry" aria-current="page"><span class="nav-marker"></span>Tag registry</a>
+      <a href="#backup" class="view-backup" aria-current="page"><span class="nav-marker"></span>Backup &amp; recovery</a>
+      <a href="#config-title" class="view-operations">Configuration</a>
+      <a href="#events" class="view-operations">Diagnostics</a>
+    </nav>
+    <div class="identity"><span class="identity-marker"></span><span class="view-operations">Operator</span><span class="view-registry">Tag administrator</span><span class="view-backup">Backup operator</span></div>
+  </aside>
+  <div class="workspace">
+    <header class="topbar"><span>Administration</span><output id="connection" role="status">Connecting</output></header>
+    <main>
+      <section id="operations" class="view-operations" aria-labelledby="operations-title">
+        <div class="page-heading">
+          <div><h1 id="operations-title">Operations</h1><p id="sample-time">Waiting for the first service snapshot</p></div>
+          <button type="button" class="button" id="refresh">Refresh</button>
+        </div>
+        <div class="metrics" aria-label="Historian summary">
+          <article class="card"><h2>Stored observations</h2><strong id="live-rows">—</strong><small>Includes rows awaiting reclamation</small></article>
+          <article class="card queue"><h2>Awaiting archive</h2><strong id="unarchived-rows">—</strong><small>Durable in the journal</small></article>
+          <article class="card"><h2>Journal and catalogue</h2><strong id="journal-size">—</strong><small>Includes WAL and sidecars</small></article>
+          <article class="card"><h2>Active history jobs</h2><strong id="query-load">—</strong><small>Running or waiting for the engine</small></article>
+        </div>
+        <div class="panels">
+          <section class="panel" aria-labelledby="storage-title">
+            <div class="panel-heading"><h2 id="storage-title">Storage lifecycle</h2><span id="archive-percent">—</span></div>
+            <meter min="0" max="100" value="0" id="archive-meter" aria-label="Archived proportion of live observations"></meter>
+            <dl class="details">
+              <div><dt>Measurement journal</dt><dd id="measurement-backend">—</dd></div>
+              <div><dt>Native WAL usage</dt><dd id="native-usage">—</dd></div>
+              <div><dt>Native writer</dt><dd id="writer-state">—</dd></div>
+              <div><dt>Archived observations</dt><dd id="archive-rows">—</dd></div>
+              <div><dt>Archive on disk</dt><dd id="archive-bytes">—</dd></div>
+              <div><dt>Active segments</dt><dd id="active-segments">—</dd></div>
+              <div><dt>Expired identities</dt><dd id="expired-rows">—</dd></div>
+              <div><dt>Awaiting reclamation</dt><dd id="pending-expiration">—</dd></div>
+              <div><dt>Retained from</dt><dd id="retained-from">—</dd></div>
+            </dl>
+          </section>
+          <section class="panel" aria-labelledby="activity-title">
+            <div class="panel-heading"><h2 id="activity-title">Service activity</h2><span>Since startup</span></div>
+            <dl class="details">
+              <div><dt>New observations per second</dt><dd id="ingest-rate">—</dd></div>
+              <div><dt>Queued batches</dt><dd id="queued-batches">—</dd></div>
+              <div><dt>Last engine ingest</dt><dd id="last-ingest">—</dd></div>
+              <div><dt>Completed compactions</dt><dd id="compactions">—</dd></div>
+              <div><dt>Durable new observations</dt><dd id="new-observations">—</dd></div>
+              <div><dt>Replayed observations</dt><dd id="replayed">—</dd></div>
+              <div><dt>Completed history queries</dt><dd id="queries">—</dd></div>
+              <div><dt>History timeouts</dt><dd id="timeouts">—</dd></div>
+              <div><dt>Busy responses</dt><dd id="busy">—</dd></div>
+              <div><dt>Maintenance errors</dt><dd id="maintenance-errors">—</dd></div>
+            </dl>
+          </section>
+        </div>
+        <section class="panel configuration" aria-labelledby="config-title">
+          <div class="panel-heading"><h2 id="config-title">Service settings</h2></div>
+          <dl>
+            <div><dt>Configured listen address</dt><dd id="listen-address">—</dd></div>
+            <div><dt>Archive interval</dt><dd id="archive-interval">—</dd></div>
+            <div><dt>History deadline</dt><dd id="query-timeout">—</dd></div>
+            <div><dt>Retention</dt><dd id="retention">—</dd></div>
+          </dl>
+          <details class="settings">
+            <summary>Prepare a settings change</summary>
+            <p>Generate a patch for the host administrator. Validate the merged server.json with check-config before restarting. Shorter retention permanently expires older values.</p>
+            <form id="settings-form">
+              <label>Archive interval (ms)<input id="archive-setting" type="number" min="25" max="60000" required></label>
+              <label>Query timeout (ms)<input id="timeout-setting" type="number" min="25" max="60000" required></label>
+              <label>Retention (s, blank disables)<input id="retention-setting" type="number" min="1" max="9223372036"></label>
+              <button class="button" type="submit">Review patch</button>
+            </form>
+            <pre id="patch" aria-live="polite"></pre>
+          </details>
+          <details class="settings">
+            <summary>Access and certificates</summary>
+            <p id="access-status"></p>
+            <p>Each client certificate has a single role. Grant readers explicit tag IDs. Limit collectors and history editors to a source. Separate backup, operator and tag administrator credentials. Change assignments in the host configuration and restart after validation. Never paste private keys here.</p>
+          </details>
+        </section>
+        <section class="panel configuration" id="events">
+          <div class="panel-heading"><h2>Diagnostics</h2><span>Last 50 changes in this tab</span></div>
+          <ol id="event-list"></ol>
+          <p>Use the host service logs for earlier events. This session log clears on reload.</p>
+        </section>
+      </section>
+      <section id="backup" class="view-backup">
+        <div class="page-heading"><div><h1>Backup &amp; recovery</h1><p>Create a consistent copy while acquisition continues.</p></div></div>
+        <div class="panels">
+          <section class="panel">
+            <h2>Online backup</h2>
+            <form id="backup-form">
+              <label>Unique backup name<input id="backup-name" required maxlength="64" pattern="[a-z0-9\-]{1,64}" autocomplete="off"></label>
+              <p>Use lowercase letters, digits and hyphens. The service writes into its configured backup directory.</p>
+              <button class="button primary" type="submit">Create backup</button>
+            </form>
+            <p id="backup-result" role="status"></p>
+          </section>
+          <section class="panel"><h2>Restore on the host</h2>
+            <ol>
+              <li>Isolate senders, stop the service and preserve the current state.</li>
+              <li>Run the command below with the backup path and a new destination.</li>
+              <li>Verify the restored cut, permissions and both history versions before reconnecting clients.</li>
+            </ol>
+            <pre id="restore-command">rustyhistorian restore BACKUP NEW_STATE</pre>
+            <p>Only host administrators can select a replacement store. Never overwrite the active directory.</p>
+          </section>
+        </div>
+        </section>
+      </section>
+      <section id="registry" class="view-registry" aria-labelledby="registry-title">
+        <div class="page-heading">
+          <div><h1 id="registry-title">Tag registry</h1><p>Search active tags and manage their metadata revisions.</p></div>
+          <button type="button" class="button primary" id="new-tag">New tag</button>
+        </div>
+        <div class="registry-layout">
+          <section class="panel tag-panel" aria-label="Search tags">
+            <form id="tag-search" class="tag-search">
+              <label for="find-tag" class="visually-hidden">Tag name</label>
+              <input id="find-tag" type="search" maxlength="256" placeholder="Search by tag name">
+              <button class="button" type="submit">Search</button>
+            </form>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th scope="col">Tag</th><th scope="col">Type</th><th scope="col">Unit</th><th scope="col">Source</th></tr></thead>
+                <tbody id="tag-rows"></tbody>
+              </table>
+            </div>
+            <p class="search-status" id="search-status" role="status">Enter a name to search the registry.</p>
+          </section>
+          <section class="panel editor" id="tag-editor" hidden aria-labelledby="editor-title">
+            <div class="panel-heading"><h2 id="editor-title">New tag</h2><span id="tag-revision"></span></div>
+            <form id="tag-form">
+              <label>Name <input id="tag-name" required maxlength="256"></label>
+              <div class="form-pair">
+                <label>Tag ID <input id="tag-id" required inputmode="numeric" pattern="[1-9][0-9]*"></label>
+                <label>Source ID <input id="tag-source" required inputmode="numeric" pattern="[1-9][0-9]*"></label>
+              </div>
+              <label>Value type <select id="tag-kind">
+                <option value="float">Float</option><option value="signed">Signed integer</option>
+                <option value="unsigned">Unsigned integer</option><option value="boolean">Boolean</option><option value="text">Text</option>
+              </select></label>
+              <label>Engineering unit <input id="tag-unit" maxlength="64"></label>
+              <label>Description <textarea id="tag-description" rows="3" maxlength="4096"></textarea></label>
+              <p id="editor-status" role="status"></p>
+              <div class="editor-actions">
+                <button class="button primary" type="submit">Save tag</button>
+                <button class="button secondary" type="button" id="close-editor">Close</button>
+                <button class="button danger" type="button" id="retire-tag" hidden>Retire</button>
+              </div>
+            </form>
+          </section>
+        </div>
+        <dialog id="retire-dialog" aria-labelledby="retire-title" aria-describedby="retire-message">
+          <h2 id="retire-title">Retire tag</h2><p id="retire-message"></p>
+          <div class="editor-actions"><button type="button" class="button" id="cancel-retire">Cancel</button><button type="button" class="button primary" id="confirm-retire">Retire tag</button></div>
+        </dialog>
+      </section>
+    </main>
+    <details class="about">
+      <summary>About RustyHistorian</summary>
+      <p>Created by Dimitrios Zografos · Apache-2.0 · HTTPS API v2</p>
+    </details>
+  </div>
+</body>
+</html>
