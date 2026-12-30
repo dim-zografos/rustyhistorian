@@ -52,15 +52,15 @@ function Add-InstallerRow([string]$Name,[string]$Columns,[string]$Values) {
     Invoke-InstallerSql "INSERT INTO ~$Name~ ($names) VALUES ($Values)"
 }
 $info = $db.GetType().InvokeMember('SummaryInformation','GetProperty',$null,$db,@(15))
-$fields = @{1=[int16]1252;2='Installation Database';3='RustyHistorian 1.0.0-rc.1';4='Dimitrios Zografos';
+$fields = @{1=[int16]1252;2='Installation Database';3='RustyHistorian 1.0.0-rc.2';4='Dimitrios Zografos';
     7='x64;1033';9=[guid]::NewGuid().ToString('B').ToUpperInvariant();14=500;15=2;18='RustyHistorian packaging'}
 foreach ($id in $fields.Keys) { Set-InstallerProperty $info Property $id $fields[$id] }
 Invoke-InstallerMethod $info Persist
 
 New-InstallerTable Property '~Property~ CHAR(72) NOT NULL, ~Value~ CHAR(0) NOT NULL LOCALIZABLE' '~Property~'
-$properties = @{ ProductCode='{F3B232D0-CCAF-4EF5-BE66-81AEF50C9B42}';ProductVersion='0.99.1';
+$properties = @{ ProductCode='{6D68B957-AE0B-4955-B1B3-B0859250C130}';ProductVersion='0.99.2';
     UpgradeCode='{191977E1-FCEB-49E7-B358-4466107E9101}';ProductLanguage='1033';ALLUSERS='1';
-    ProductName='RustyHistorian 1.0.0-rc.1';Manufacturer='Dimitrios Zografos';ARPNOMODIFY='1';
+    ProductName='RustyHistorian 1.0.0-rc.2';Manufacturer='Dimitrios Zografos';ARPNOMODIFY='1';
     SecureCustomProperties='INSTALLDIR' }
 foreach ($key in $properties.Keys) { Add-InstallerRow Property 'Property,Value' "'$key','$($properties[$key])'" }
 New-InstallerTable Directory '~Directory~ CHAR(72) NOT NULL, ~Directory_Parent~ CHAR(72), ~DefaultDir~ CHAR(255) NOT NULL LOCALIZABLE' '~Directory~'
@@ -113,8 +113,8 @@ while ($row = Invoke-InstallerMethod $propsView Fetch) {
     [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($row)
 }
 Invoke-InstallerMethod $propsView Close
-if ($actual.Manufacturer -cne 'Dimitrios Zografos' -or $actual.ProductVersion -cne '0.99.1' -or
-    $actual.ProductName -cne 'RustyHistorian 1.0.0-rc.1') { throw 'MSI product identity mismatch.' }
+if ($actual.Manufacturer -cne 'Dimitrios Zografos' -or $actual.ProductVersion -cne '0.99.2' -or
+    $actual.ProductName -cne 'RustyHistorian 1.0.0-rc.2') { throw 'MSI product identity mismatch.' }
 foreach ($handle in @($readInfo,$propsView)) { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($handle) }
 $view = Invoke-InstallerMethod $readDb OpenView @("SELECT ~Data~ FROM ~_Streams~ WHERE ~Name~='payload.cab'".Replace('~',[char]96))
 Invoke-InstallerMethod $view Execute

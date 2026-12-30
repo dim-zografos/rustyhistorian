@@ -20,7 +20,7 @@ const packages = new Map(data.packages.map(p => [p.id,p]));
 const edges = new Map(data.resolve.nodes.map(n => [n.id,[...new Set(n.deps.filter(d =>
   d.dep_kinds.some(k => k.kind !== 'dev')).map(d => d.pkg))]]));
 const root = data.packages.find(p => p.name === 'rustyhistorian');
-assert.equal(root.version,'1.0.0-rc.1');
+assert.equal(root.version,'1.0.0-rc.2');
 assert.equal(root.license,'Apache-2.0');
 assert.deepEqual(root.authors,['Dimitrios Zografos']);
 const ref = ({name,version}) => 'pkg:cargo/' + name + '@' + encodeURIComponent(version);

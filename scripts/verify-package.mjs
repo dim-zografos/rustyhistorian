@@ -13,11 +13,11 @@ const [dir,...rest]=process.argv.slice(2);
 const win=process.platform==='win32';
 const portableOnly=!win && rest.length===2 && rest[1]==='--portable-only';
 assert(dir && (!rest.length || ((rest.length===1 || portableOnly) && rest[0]==='--clean-paths')));
-const base='rustyhistorian-1.0.0-rc.1-'+(win?'windows':'linux')+'-x86_64';
+const base='rustyhistorian-1.0.0-rc.2-'+(win?'windows':'linux')+'-x86_64';
 const binary=win?'rustyhistorian.exe':'rustyhistorian';
 const names=['LICENSE','NOTICE','AUTHORS.md','CHANGELOG.md','THIRD_PARTY_NOTICES.md','THIRD-PARTY-LICENSES.txt','INSTALL.md','api-v2.md',
   'openapi.json','sbom.cdx.json','original.json','query.json','server.example.json','read.mjs','read.py','Read-History.ps1','build.json',binary,...(win?['Service.ps1',base+'.zip',base+'.msi']:
-    ['rustyhistorian.service','copyright',base+'.tar.gz',...(portableOnly?[]:['rustyhistorian_1.0.0-rc.1_amd64.deb'])])].sort();
+    ['rustyhistorian.service','copyright',base+'.tar.gz',...(portableOnly?[]:['rustyhistorian_1.0.0-rc.2_amd64.deb'])])].sort();
 assert.deepEqual(readdirSync(dir).sort(),[...names,'SHA256SUMS'].sort());
 const bytes=file=>{
   const path=join(dir,file);
@@ -73,7 +73,7 @@ if (process.env.GITHUB_ACTIONS==='true') {
 assert.equal(metadata.lockSha256,createHash('sha256').update(readFileSync('Cargo.lock')).digest('hex'));
 const bom=JSON.parse(bytes('sbom.cdx.json'));
 assert.equal(bom.bomFormat,'CycloneDX');
-assert.equal(bom.metadata.component.version,'1.0.0-rc.1');
+assert.equal(bom.metadata.component.version,'1.0.0-rc.2');
 assert.equal(bom.metadata.component.author,project.contact.name);
 assert.deepEqual(bom.metadata.component.licenses,[{license:{id:project.license.identifier}}]);
 assert.equal(metadata.version,bom.metadata.component.version);
@@ -86,5 +86,5 @@ assert.equal(refs.size,bom.components.length+1);
 assert.deepEqual(new Set(bom.dependencies.map(e=>e.ref)),refs);
 for(const edge of bom.dependencies) for(const dep of edge.dependsOn) assert(refs.has(dep));
 assert.equal(JSON.parse(bytes('openapi.json')).info.version,bom.metadata.component.version);
-assert.equal(execFileSync(join(dir,binary),['--version'],{encoding:'utf8',windowsHide:true}).trim(),'rustyhistorian 1.0.0-rc.1');
+assert.equal(execFileSync(join(dir,binary),['--version'],{encoding:'utf8',windowsHide:true}).trim(),'rustyhistorian 1.0.0-rc.2');
 console.log('Verified',names.length,'manifest entries and',bom.components.length,'Cargo components');

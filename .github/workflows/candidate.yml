@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   packages:
-    if: github.event_name == 'workflow_dispatch' && github.repository == 'dim-zografos/rustyhistorian' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.ref == 'refs/tags/v1.0.0-rc.1' && github.ref_protected
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'dim-zografos/rustyhistorian' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.ref == 'refs/tags/v1.0.0-rc.2' && github.ref_protected
     environment: candidate-review
     timeout-minutes: 180
     strategy:
@@ -181,7 +181,7 @@ jobs:
 
   provenance:
     needs: [exchange, lifecycle]
-    if: inputs.attest && github.ref == 'refs/tags/v1.0.0-rc.1' && github.ref_protected
+    if: inputs.attest && github.ref == 'refs/tags/v1.0.0-rc.2' && github.ref_protected
     environment: candidate-attestation
     permissions:
       contents: read

@@ -9,4 +9,4 @@ The [qualification report](qualification.md) records current scope. Verify these
 - [ ] Restore native Windows and Linux backups in both directions and reconcile original and corrected values, quality and tag state.
 - [ ] Qualify real disk exhaustion, synchronization failure, unexpected shutdown and storage faults on authorized disposable equipment.
 - [ ] Resolve security, vulnerability reporting, ownership, third-party notices, trademark, signing and dependency review.
-- [ ] Verify the protected release revision, reproducible inventory, installable and portable payloads, checksums and SBOM. Review the [release notes](draft.md) and applicable signatures before opening distribution.
+- [ ] Verify the protected release revision, reproducible inventory, installable and portable payloads, checksums and SBOM. Review the [release notes](rc2.md) and applicable signatures before opening distribution.

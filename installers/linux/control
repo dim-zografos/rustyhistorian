@@ -1,5 +1,5 @@
 Package: rustyhistorian
-Version: 1.0.0~rc.1-1
+Version: 1.0.0~rc.2-1
 Architecture: amd64
 Section: database
 Priority: optional

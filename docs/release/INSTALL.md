@@ -1,11 +1,11 @@
-# RustyHistorian 1.0.0-rc.1 • install and operate
+# RustyHistorian 1.0.0-rc.2 • install and operate
 
 Unsigned engineering candidate by Dimitrios Zografos. First-party license Apache-2.0. Use isolated x86-64 hosts. Windows 11, Windows Server 2022 and 2025, and Ubuntu 24.04 LTS are targets. Installed service, physical durability, security and final executable qualification remain open. Keep recovery copies. Never connect this candidate to a live plant.
 
 ## Before installation
 
-1. Obtain the platform checksum list over an authenticated channel. With all four Ubuntu downloads present run `sha256sum --strict -c rustyhistorian-1.0.0-rc.1-linux-x86_64-SHA256SUMS`. On Windows compare `Get-FileHash -Algorithm SHA256 <file>` with its entry in `rustyhistorian-1.0.0-rc.1-windows-x86_64-SHA256SUMS`. The expanded local assembly has a different manifest named SHA256SUMS. A local checksum alone cannot establish authenticity.
-2. Reserve a local, access-controlled volume for the live store and a separate protected location for backups. Budget for WAL, the largest compaction overlap, temporary catalogue files and recovery copies. Keep time synchronized. Production sizing requires a measured workload. Avoid network filesystems and synchronized folders.
+1. Obtain the platform checksum list over an authenticated channel. With all four Ubuntu downloads present run `sha256sum --strict -c rustyhistorian-1.0.0-rc.2-linux-x86_64-SHA256SUMS`. On Windows compare `Get-FileHash -Algorithm SHA256 <file>` with its entry in `rustyhistorian-1.0.0-rc.2-windows-x86_64-SHA256SUMS`. The expanded local assembly has a different manifest named SHA256SUMS. A local checksum alone cannot establish authenticity.
+2. Reserve a local, access-controlled volume for the live store and a separate protected location for backups. Budget for WAL, the largest compaction overlap, temporary catalogue files and recovery copies. Keep time synchronized. Production sizing requires a measured workload. Use a local filesystem capable of hard links across the entire state root. Avoid network filesystems and synchronized folders. The server package operates independently of the separately built native administration client. Before testing an upgrade, stop writers, verify a backup and uninstall the earlier preview program files. Use a fresh restore. Never run two preview versions against one store.
 3. Issue a TLS server leaf with its DNS name or IP in subjectAltName and serverAuth usage. Install the PEM chain leaf first, matching private key and trusted client CA. Issue separate clientAuth leaves. Keep the CA signing key off the server. Calculate each leaf's SHA-256 over DER using `openssl x509 -in collector.pem -noout -fingerprint -sha256`. Remove colons and lowercase the 64 hex digits. Protect all private keys and never commit them.
 4. Copy server.example.json into the protected configuration directory as server.json in UTF-8. Keep the template separate from the operational file. Replace both placeholders. Each fingerprint gets exactly one role. Keep clients' private keys on clients. Add only necessary role entries. Relative PEM and backup paths start at the JSON file's directory.
 
@@ -32,7 +32,7 @@ TLS 1.3 and client certificates are mandatory. The listener defaults to loopback
 Use 64-bit PowerShell 7.5+ as an administrator on the test host. Use a protected, empty Program Files location. The reviewed x64 MSVC executable imports VCRUNTIME140.dll and the Universal CRT. Verify the supported Microsoft x64 Visual C++ runtime is installed before starting. Use the organization's approved runtime package. The MSI installs payload only. The ZIP is a portable alternative. Extract it under an administrator-owned directory with no user write access. Verify content before running privileged scripts. Keep the entire folder together.
 
 ```powershell
-$msi = (Resolve-Path .\rustyhistorian-1.0.0-rc.1-windows-x86_64.msi).Path
+$msi = (Resolve-Path .\rustyhistorian-1.0.0-rc.2-windows-x86_64.msi).Path
 $job = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart" -Wait -PassThru
 if ($job.ExitCode -ne 0) { throw "MSI result $($job.ExitCode)" }
 $bin = "$env:ProgramFiles\RustyHistorian"
@@ -63,7 +63,7 @@ The service runs as LocalService with its service SID. Confirm effective permiss
 
 ## Ubuntu
 
-On the target use `sudo apt install ./rustyhistorian_1.0.0-rc.1_amd64.deb` with approved dependency sources. The package provisions the system identity and installs the unit without starting a listener. Reserve the account name and ensure no conflicting account exists. Keep configuration in /etc/rustyhistorian owned by root:rustyhistorian with directory mode 0750 and files 0640. State uses /var/lib/rustyhistorian with mode 0700 owned by rustyhistorian. Use a local ext4 or XFS test volume. Validate the actual mount and flush guarantees separately.
+On the target use `sudo apt install ./rustyhistorian_1.0.0-rc.2_amd64.deb` with approved dependency sources. The package provisions the system identity and installs the unit without starting a listener. Reserve the account name and ensure no conflicting account exists. Keep configuration in /etc/rustyhistorian owned by root:rustyhistorian with directory mode 0750 and files 0640. State uses /var/lib/rustyhistorian with mode 0700 owned by rustyhistorian. Use a local ext4 or XFS test volume. Validate the actual mount and flush guarantees separately.
 
 For the portable build verify and unpack the tarball to an empty staging directory. Run the contained executable in the foreground with a dedicated non-root account. For system integration prefer the package. A manual installation must provide the same account, file ownership, /usr/bin/rustyhistorian, unit, directories and daemon-reload.
 

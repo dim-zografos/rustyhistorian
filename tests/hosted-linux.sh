@@ -9,8 +9,8 @@ set -euo pipefail
    ${GITHUB_TRIGGERING_ACTOR:-} == dim-zografos &&
    ${GITHUB_EVENT_NAME:-} == workflow_dispatch ]] || exit 2
 if [[ ${1:-} == --deb && $# == 1 ]]; then
-    [[ ${GITHUB_REF:-} == refs/tags/v1.0.0-rc.1 && ${GITHUB_REF_PROTECTED:-} == true ]] || exit 2
-    deb=bundle/rustyhistorian_1.0.0-rc.1_amd64.deb
+    [[ ${GITHUB_REF:-} == refs/tags/v1.0.0-rc.2 && ${GITHUB_REF_PROTECTED:-} == true ]] || exit 2
+    deb=bundle/rustyhistorian_1.0.0-rc.2_amd64.deb
 else
     [[ $# == 0 && ${GITHUB_REF:-} == refs/heads/main ]] || exit 2
     deb=
@@ -33,13 +33,13 @@ done
 if getent passwd rustyhistorian || getent group rustyhistorian || systemctl cat "$unit" 2>/dev/null; then exit 3; fi
 lab=$(mktemp -d)
 mkdir "$lab/bin"
-tar -xzf bundle/rustyhistorian-1.0.0-rc.1-linux-x86_64.tar.gz -C "$lab/bin"
+tar -xzf bundle/rustyhistorian-1.0.0-rc.2-linux-x86_64.tar.gz -C "$lab/bin"
 for file in rustyhistorian "$unit"; do cmp "bundle/$file" "$lab/bin/$file"; done
 port=$(node tests/hosted-fixture.mjs "$lab/bin/rustyhistorian" "$lab" | tail -1)
 [[ $port =~ ^[1-9][0-9]{0,4}$ ]]
 if [[ -n $deb ]]; then
     sudo -n dpkg --install "$deb"
-    [[ $(dpkg-query -W -f='${Version}' rustyhistorian) == 1.0.0~rc.1-1 ]]
+    [[ $(dpkg-query -W -f='${Version}' rustyhistorian) == 1.0.0~rc.2-1 ]]
     cmp "$binary" bundle/rustyhistorian
     cmp "$service" "bundle/$unit"
 else

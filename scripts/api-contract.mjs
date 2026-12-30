@@ -102,7 +102,7 @@ route('history/query','query','reader','Read authorized tags at one snapshot',re
 route('operations/status','status','operator','Read resource and maintenance counters',null,ref('Status'));
 route('operations/backup','backup','backup','Create an online backup under the configured directory',shape({name}),
   shape({name,committed_sequence:count,archived_sequence:count,copied_bytes:count}));
-const spec={openapi:'3.1.0',info:{title:'RustyHistorian HTTP v2',version:'1.0.0-rc.1',
+const spec={openapi:'3.1.0',info:{title:'RustyHistorian HTTP v2',version:'1.0.0-rc.2',
   contact:{name:'Dimitrios Zografos'},license:{name:'Apache License 2.0',identifier:'Apache-2.0'},
   description:'HTTP/1.1 over TLS 1.3. Certificate fingerprint roles, semantic validation and delivery rules are documented in api-v2.md.'},
   servers:[{url:'https://127.0.0.1:8086'}],security:[{certificate:[]}],paths,

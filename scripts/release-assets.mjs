@@ -10,9 +10,9 @@ import { join,resolve } from 'node:path';
 
 export function deliveryNames(platform) {
   assert(['windows','linux'].includes(platform));
-  const product='rustyhistorian-1.0.0-rc.1-'+platform+'-x86_64';
+  const product='rustyhistorian-1.0.0-rc.2-'+platform+'-x86_64';
   const archives=platform==='windows' ? [product+'.msi',product+'.zip']
-    : ['rustyhistorian_1.0.0-rc.1_amd64.deb',product+'.tar.gz'];
+    : ['rustyhistorian_1.0.0-rc.2_amd64.deb',product+'.tar.gz'];
   const files=archives.map(name=>[name,name]);
   for(const name of ['sbom.cdx.json','build.json']) files.push([name,product+'-'+name]);
   return {files,checksums:product+'-SHA256SUMS'};

@@ -5,7 +5,7 @@
 
 **Open-source industrial historian built in Rust.**
 
-[![Candidate 1.0.0-rc.1](assets/badges/version.svg)](CHANGELOG.md)
+[![Candidate 1.0.0-rc.2](assets/badges/version.svg)](CHANGELOG.md)
 [![HTTPS API v2 with mutual TLS](assets/badges/api.svg)](docs/design/api-v2.md)
 [![Apache-2.0](assets/badges/license.svg)](LICENSE)
 
@@ -15,7 +15,7 @@ Use it to investigate a pressure excursion, reconcile a disconnected collector o
 
 [Quick start](#quick-start) · [Installation](#installation-and-downloads) · [Documentation](docs/README.md) · [API](docs/openapi.json) · [Release status](docs/release/qualification.md)
 
-> **Unsigned pre-release.** Evaluate on isolated systems with synthetic data. Windows 11 service installation, physical durability and upgrade qualification remain open. Keep live plant data on a qualified system.
+> **Local RC2 development.** The published unsigned pre-release is RC1. Evaluate on isolated systems with synthetic data. Windows 11 service installation, physical durability and upgrade qualification remain open. Keep live plant data on a qualified system.
 
 ## Quick start
 
@@ -50,7 +50,7 @@ Both images use the candidate's actual embedded console and synthetic responses 
 
 Download the [v1.0.0-rc.1 packages, checksums and SBOMs](https://github.com/dim-zografos/rustyhistorian/releases/tag/v1.0.0-rc.1) from GitHub Releases. Follow the [verification instructions](docs/release/draft.md#download-inventory) before installation. Windows binaries have no Authenticode signature.
 
-| Native x86-64 target | Install | Verification so far |
+| Native x86-64 target | Install | Earlier RC1 verification |
 |---|---|---|
 | Windows 11 | [MSI or portable ZIP](docs/release/INSTALL.md#windows) | Foreground runtime and extracted payloads verified. Installed SCM checks pending. |
 | Windows Server 2022 and 2025 | [Windows service](docs/release/INSTALL.md#windows) | MSI, SCM restart, restore and uninstall tested on hosted VMs. |
@@ -59,6 +59,8 @@ Download the [v1.0.0-rc.1 packages, checksums and SBOMs](https://github.com/dim-
 Provision a protected store, server certificate and role-specific client identities before enabling startup. An MSI installs the files. The administrator registers the service separately. See [configuration and recovery](docs/operations.md) before upgrading an existing deployment.
 
 ## Integrate a collector
+
+For selective recording, configure a tag in **Properties** and opt into [live ingestion](docs/design/api-v2.md#live-recording). A filtered reply carries no measurement receipt. The [interval query](docs/design/api-v2.md#numeric-intervals) preserves actual extrema and marks gaps. See the [local candidate notes](docs/release/rc2.md).
 
 A collector authorized for source 1 can send this batch to `POST /v2/ingest` after provisioning tag 8. Send 64-bit identifiers and nanoseconds as decimal strings.
 

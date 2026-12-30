@@ -15,8 +15,8 @@ if (( ! portable_only )) && { ! [[ "$contact" =~ ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9-]
 fi
 binary=${1:-target/release/rustyhistorian}
 out=${2:-dist/linux}
-base=rustyhistorian-1.0.0-rc.1-linux-x86_64
-deb=rustyhistorian_1.0.0-rc.1_amd64.deb
+base=rustyhistorian-1.0.0-rc.2-linux-x86_64
+deb=rustyhistorian_1.0.0-rc.2_amd64.deb
 mkdir -p "$(dirname "$out")"
 mkdir "$out" "$out.stage" "$out.portable"
 out=$(realpath "$out")

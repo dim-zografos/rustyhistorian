@@ -8,18 +8,18 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hoste
     $env:GITHUB_REPOSITORY -cne 'dim-zografos/rustyhistorian' -or $env:GITHUB_ACTOR -cne 'dim-zografos' -or
     $env:GITHUB_TRIGGERING_ACTOR -cne $env:GITHUB_ACTOR -or
     ($env:GITHUB_REF -cne 'refs/heads/main' -and
-      ($env:GITHUB_REF -cne 'refs/tags/v1.0.0-rc.1' -or $env:GITHUB_REF_PROTECTED -cne 'true')) -or
+      ($env:GITHUB_REF -cne 'refs/tags/v1.0.0-rc.2' -or $env:GITHUB_REF_PROTECTED -cne 'true')) -or
     $env:GITHUB_EVENT_NAME -ne 'workflow_dispatch') {throw 'Requires an isolated hosted runner'}
 $os = Get-CimInstance Win32_OperatingSystem
 if ($os.Caption -notmatch 'Windows Server (2022|2025)') {throw 'Unexpected Windows target'}
 Write-Output "$($os.Caption) $($os.Version)"
-$msi = (Resolve-Path -LiteralPath 'bundle/rustyhistorian-1.0.0-rc.1-windows-x86_64.msi').Path
+$msi = (Resolve-Path -LiteralPath 'bundle/rustyhistorian-1.0.0-rc.2-windows-x86_64.msi').Path
 $homeDir = Join-Path $env:ProgramFiles 'RustyHistorian'
 $exe = Join-Path $homeDir 'rustyhistorian.exe'
 $manager = Join-Path $homeDir 'Service.ps1'
 $name = 'RustyHistorian'
 if ((Test-Path -LiteralPath $homeDir) -or (Get-Service -Name $name -ErrorAction SilentlyContinue) -or
-    (Test-Path 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{F3B232D0-CCAF-4EF5-BE66-81AEF50C9B42}')) {
+    (Test-Path 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6D68B957-AE0B-4955-B1B3-B0859250C130}')) {
     throw 'Require a fresh runner'
 }
 $lab = Join-Path $env:ProgramData ('RustyHistorian-test-' + [Guid]::NewGuid().ToString('N'))
