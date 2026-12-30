@@ -30,9 +30,9 @@ The [example](examples/quickstart.mjs) creates a temporary store and certificate
 
 ## Local administration
 
-The next candidate includes a [native desktop client](desktop/README.md) for the local service. It runs independently of the historian and uses role-specific certificates. The RC1 packages and history screenshot describe the earlier embedded console.
+The next candidate includes a [native desktop client](desktop/README.md) for the local service. It opens the per-user profile automatically and uses role-specific certificates over local HTTPS. Closing the window leaves the historian running. The RC1 packages and history screenshot describe the earlier embedded console.
 
-![Local operator application on Windows with a synthetic service](docs/images/desktop.png)
+![Native Windows tag administration with synthetic data](docs/images/desktop-tags.png)
 
 ## Explore the history
 

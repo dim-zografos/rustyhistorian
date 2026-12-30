@@ -36,13 +36,18 @@ test('local brand assets, release identity and screenshots match the documentati
   for (const [file,width,height] of [
     ['assets/brand/social.png',1280,640],
     ['docs/images/admin.png',1440,859],
-    ['docs/images/desktop.png',1136,780],
+    ...['','-tags','-sources','-properties','-storage','-backup','-history','-settings','-setup']
+      .map(suffix=>['docs/images/desktop'+suffix+'.png',1180,730]),
     ['docs/images/history.png',1440,832],
   ]) {
     const bytes=readFileSync(file);
     assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
     assert.equal(bytes.readUInt32BE(16),width);
     assert.equal(bytes.readUInt32BE(20),height);
+    if(file.startsWith('docs/images/desktop')) {
+      assert.equal(bytes[25],6,'Native RGBA capture');
+      assert(read('desktop/README.md').includes('../'+file));
+    }
     assert(bytes.length<1000000);
     assert(!bytes.includes('C:\\Users\\'));
   }
