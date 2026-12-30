@@ -176,7 +176,7 @@ export async function session(binary, state, operation) {
         });
       }
       return reply.data;
-    });
+    }, child.pid);
     child.stdin.end();
     if ((await closed)[0] !== 0) throw new Error("Local engine failed");
     return result;

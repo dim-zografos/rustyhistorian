@@ -4,6 +4,7 @@ target/
 /.scratch/
 /.history-limit-*/
 /.global-retention-*/
+/.calendar-history-*/
 /.admin-test-*/
 /.tls-rotation-*/
 /dist/
