@@ -213,6 +213,7 @@ pub struct ConsolidationPlan {
     root: PathBuf,
     lease: Maintenance,
     inputs: Vec<Input>,
+    active: bool,
 }
 pub struct PreparedConsolidation {
     plan: ConsolidationPlan,
@@ -223,34 +224,59 @@ pub(crate) fn plan_consolidation(
     root: &Path,
     db: &Connection,
     lease: Maintenance,
+    previous: i64,
 ) -> Result<Option<ConsolidationPlan>, Error> {
     let _compact = profile::span("archive_compaction");
     calendar::repair(root, db)?;
-    let sql = if calendar::exists(db)? {
-        "SELECT s.day,s.kind FROM segments s LEFT JOIN calendar_v1 c ON s.day=c.day AND s.kind=c.kind
-         WHERE c.name IS NULL OR c.name<>s.name GROUP BY s.day,s.kind ORDER BY s.day,s.kind LIMIT 1"
+    let pending = if calendar::exists(db)? {
+        "LEFT JOIN calendar_v1 c ON s.day=c.day AND s.kind=c.kind
+         WHERE c.name IS NULL OR c.name<>s.name"
     } else {
-        "SELECT day,kind FROM segments GROUP BY day,kind ORDER BY count(*) DESC,day,kind LIMIT 1"
+        ""
     };
-    let Some((day, kind)) = db
-        .query_row(sql, [], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))
+    // Finish quiet partitions first, including days that receive late data.
+    // The generation linked in the calendar is always the oldest prefix.
+    let sql = format!(
+        "SELECT s.day,s.kind,max(s.max_sequence)>?1 AS active
+        FROM segments s {pending} GROUP BY s.day,s.kind
+        HAVING NOT active OR count(*)>=2
+        ORDER BY active,count(*) DESC,s.day,s.kind LIMIT 1"
+    );
+    let Some((day, kind, active)) = db
+        .query_row(&sql, [previous], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, bool>(2)?,
+            ))
+        })
         .optional()?
     else {
         return Ok(None);
     };
-    let inputs = {
-        let mut q = db.prepare(
-            "SELECT name FROM segments WHERE day=?1 AND kind=?2 ORDER BY min_sequence LIMIT ?3",
-        )?;
-        let mut rows = q.query((day, kind, MAX_INPUTS))?;
-        let mut inputs = Vec::new();
-        while let Some(row) = rows.next()? {
-            inputs.push(Input::get(db, row.get(0)?)?);
-        }
-        inputs
+    let (order, limit) = if active {
+        ("DESC", 2)
+    } else {
+        ("ASC", MAX_INPUTS)
     };
-
+    let mut q = db.prepare(&format!(
+        "SELECT name FROM segments WHERE day=?1 AND kind=?2
+        ORDER BY min_sequence {order} LIMIT ?3"
+    ))?;
+    let mut rows = q.query((day, kind, limit))?;
+    let mut inputs = Vec::new();
+    while let Some(row) = rows.next()? {
+        let input = Input::get(db, row.get(0)?)?;
+        if active && input.rows > crate::MAX_BATCH_ROWS as i64 {
+            return Ok(None);
+        }
+        inputs.push(input);
+    }
+    if active {
+        inputs.reverse();
+    }
     Ok(Some(ConsolidationPlan {
+        active,
         root: root.into(),
         lease,
         inputs,
@@ -285,6 +311,7 @@ impl PreparedConsolidation {
             root,
             lease,
             inputs,
+            active,
         } = self.plan;
         if !lease.belongs_to(owner) {
             return Err(Error::Invalid("daily replacement belongs to another store"));
@@ -305,16 +332,20 @@ impl PreparedConsolidation {
             retired_segments: inputs.len(),
         };
         for input in inputs {
-            input.retire(&tx)?;
+            if input.retire(&tx)? && active {
+                return Err(Error::Integrity("active merge covered the calendar prefix"));
+            }
         }
         let candidate = candidate.publish_replacement(&tx)?;
-        calendar::register(
-            &tx,
-            candidate.day,
-            candidate.kind,
-            &candidate.file.name,
-            &candidate.file.digest,
-        )?;
+        if !active {
+            calendar::register(
+                &tx,
+                candidate.day,
+                candidate.kind,
+                &candidate.file.name,
+                &candidate.file.digest,
+            )?;
+        }
         #[cfg(test)]
         crate::recovery_tests::checkpoint("before_compact_commit");
         commit_replacement(tx, Some(candidate))?;

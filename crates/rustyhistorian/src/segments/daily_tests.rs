@@ -395,3 +395,65 @@ fn retained_text_file_exceeds_one_gib() {
         space(0)
     );
 }
+
+#[test]
+fn active_partitions_bound_rewrites_and_converge_when_idle() {
+    let lab = tempfile::tempdir().unwrap();
+    let mut e = Engine::initialize(lab.path(), Limits::default()).unwrap();
+    e.register_source(SourceId(1), 1).unwrap();
+    e.register_tag(TagDefinition {
+        id: TagId(1),
+        source: SourceId(1),
+        kind: ValueKind::Unsigned,
+    })
+    .unwrap();
+    for start in [1, 4097, 8193, 12289] {
+        e.ingest(batch(start, 4096)).unwrap();
+        e.flush().unwrap();
+    }
+    let hot = e
+        .plan_background_consolidation()
+        .unwrap()
+        .unwrap()
+        .prepare()
+        .unwrap();
+    let step = e.publish_consolidation(hot).unwrap();
+    assert_eq!(step.retired_segments, 2);
+    assert_eq!(step.rows, 8192);
+    let idle = e
+        .plan_background_consolidation()
+        .unwrap()
+        .unwrap()
+        .prepare()
+        .unwrap();
+    assert_eq!(e.publish_consolidation(idle).unwrap().rows, 16384);
+    assert_eq!(e.storage_status().unwrap().active_segments, 1);
+    assert!(
+        lab.path()
+            .join("archive/1970/01/1970-01-01-unsigned.parquet")
+            .is_file()
+    );
+    let range = TimeRange {
+        start_ns: 1,
+        end_ns: Some(3),
+    };
+    let pinned = e.raw_snapshot(TagId(1), range, 2).unwrap();
+    e.advance_retention(8001).unwrap();
+    let plan = e.plan_reclamation().unwrap();
+    assert!(matches!(e.plan_consolidation(), Err(crate::Error::Busy)));
+    e.ingest(batch(18000, 1)).unwrap();
+    let prepared = plan.prepare().unwrap();
+    e.advance_retention(8002).unwrap();
+    assert!(e.publish_reclamation(prepared).is_err());
+    assert_eq!(e.pending_expiration().unwrap(), 8001);
+    let work = e.plan_reclamation().unwrap().prepare().unwrap();
+    e.ingest(batch(18001, 1)).unwrap();
+    assert_eq!(e.publish_reclamation(work).unwrap().expired_rows, 8001);
+    assert_eq!(pinned.execute().unwrap().len(), 2);
+    drop(e);
+    let mut e = Engine::open(lab.path(), Limits::default()).unwrap();
+    for t in [8002, 18000, 18001] {
+        assert!(e.ingest(batch(t, 1)).unwrap()[0].replayed);
+    }
+    assert_eq!(e.pending_expiration().unwrap(), 0);
+}

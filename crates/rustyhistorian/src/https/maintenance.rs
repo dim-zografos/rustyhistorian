@@ -58,8 +58,10 @@ pub(super) async fn maintain_files(
                     break;
                 }
                 let _reclaim = profile::span("retention_reclaim");
+                let plan = api.with_engine(|engine| engine.plan_reclamation())?;
+                let prepared = plan.prepare()?;
                 let report = api.with_engine(|engine| {
-                    let report = engine.reclaim_background()?;
+                    let report = engine.publish_reclamation(prepared)?;
                     if step + 1 == BASE_STEPS
                         && report.expired_rows > rustyhistorian::MAX_BATCH_ROWS
                     {
@@ -81,7 +83,7 @@ pub(super) async fn maintain_files(
 
         if compact {
             let _compact = profile::span("segment_compaction");
-            if let Some(plan) = api.with_engine(|engine| engine.plan_consolidation())? {
+            if let Some(plan) = api.with_engine(|engine| engine.plan_background_consolidation())? {
                 let prepared = plan.prepare()?;
                 let report = api.with_engine(|engine| engine.publish_consolidation(prepared))?;
                 // Publishing a calendar alias for a singleton rewrites no rows.

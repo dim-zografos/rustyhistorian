@@ -55,6 +55,6 @@ pub use query::{
 pub use retention::RetentionReport;
 pub use segments::{
     ArchivePlan, CompactionReport, ConsolidationPlan, ExpirationSnapshot, FlushReport,
-    PreparedArchive, PreparedConsolidation, StorageStatus,
+    PreparedArchive, PreparedConsolidation, PreparedReclamation, ReclamationPlan, StorageStatus,
 };
 pub use tags::{TagMetadata, TagRevision};

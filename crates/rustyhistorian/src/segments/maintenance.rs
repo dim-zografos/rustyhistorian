@@ -3,13 +3,13 @@
 
 use std::{fs, io::ErrorKind, path::Path};
 
-use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
+use rusqlite::{Connection, TransactionBehavior};
 
 use super::{
     DIR_NAME, File, ParquetRecordBatchReaderBuilder, Segment, calendar, check_directory,
     check_file, sync_directory, valid_filename,
 };
-use crate::{Error, MAX_BATCH_ROWS, Measurement, columnar, journal, profile, retention};
+use crate::{Error, MAX_BATCH_ROWS, Measurement, columnar, journal, profile};
 
 const IDENTITY_CACHE_FILES: usize = 512;
 mod daily;
@@ -135,97 +135,9 @@ impl Input {
     }
 }
 
-/// Amortize a FULL commit only across complete files. Decode one input at a
-/// time and retain the same per-row checks as a single-file expiry.
-pub(crate) fn expire_complete(
-    root: &Path,
-    connection: &mut Connection,
-    cutoff: i64,
-) -> Result<Option<crate::RetentionReport>, Error> {
-    calendar::repair(root, connection)?;
-    const FILE_LIMIT: usize = 12;
-    const ROW_LIMIT: usize = 8192;
-    let _time = profile::span("native_expire_complete");
-    let names = {
-        let mut statement = connection
-            .prepare("SELECT name FROM segments WHERE max_ns < ?1 ORDER BY min_ns,name LIMIT ?2")?;
-        statement
-            .query_map((cutoff, FILE_LIMIT as i64), |row| row.get::<_, String>(0))?
-            .collect::<Result<Vec<_>, _>>()?
-    };
-    if names.is_empty() {
-        return Ok(None);
-    }
-    let directory = root.join(DIR_NAME);
-    let mut report = crate::RetentionReport {
-        retained_from_ns: cutoff,
-        expired_rows: 0,
-        retired_segments: 0,
-    };
-    let tx = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    for name in names {
-        let input = Input::get(&tx, name)?;
-        if report.expired_rows + input.rows as usize > ROW_LIMIT && report.retired_segments > 0 {
-            break;
-        }
-        input.visit(&directory, None, |rows| {
-            retention::expire_native(&tx, &rows, cutoff)
-        })?;
-        input.retire(&tx)?;
-        report.expired_rows += input.rows as usize;
-        report.retired_segments += 1;
-        #[cfg(test)]
-        crate::recovery_tests::checkpoint("inside_native_expiry");
-    }
-    {
-        let _commit = profile::span("native_expire_commit");
-        tx.commit()?;
-    }
-    #[cfg(test)]
-    crate::recovery_tests::checkpoint("after_native_expiry");
-    calendar::repair(root, connection)?;
-    Ok(Some(report))
-}
-
-pub(crate) fn prune_archived(
-    root: &Path,
-    connection: &mut Connection,
-    retained_from_ns: i64,
-) -> Result<Option<usize>, Error> {
-    calendar::repair(root, connection)?;
-    let _prune = profile::span("retention_archive");
-    let next = connection
-        .query_row(
-            "SELECT name FROM segments WHERE min_ns < ?1
-             ORDER BY (max_ns < ?1) DESC, min_ns, name LIMIT 1",
-            [retained_from_ns],
-            |row| row.get::<_, String>(0),
-        )
-        .optional()?;
-    let Some(name) = next else {
-        return Ok(None);
-    };
-    let input = Input::get(connection, name)?;
-    let (candidate, expired) =
-        daily::rewrite(root, std::slice::from_ref(&input), Some(retained_from_ns))?;
-    if expired == 0 {
-        return Err(Error::Integrity("no rows below reported cutoff"));
-    }
-    let tx = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    retention::expire_count(&tx, expired, retained_from_ns)?;
-    let linked = input.retire(&tx)?;
-    let candidate = candidate.map(|c| c.publish_replacement(&tx)).transpose()?;
-    if linked && let Some(s) = &candidate {
-        calendar::register(&tx, s.day, s.kind, &s.file.name, &s.file.digest)?;
-    }
-    #[cfg(test)]
-    crate::recovery_tests::checkpoint("before_retention_commit");
-    commit_replacement(tx, candidate)?;
-    #[cfg(test)]
-    crate::recovery_tests::checkpoint("after_retention_commit");
-    calendar::repair(root, connection)?;
-    Ok(Some(expired as usize))
-}
+mod expiry;
+pub(crate) use expiry::plan_reclamation;
+pub use expiry::{PreparedReclamation, ReclamationPlan};
 
 #[cfg(test)]
 fn replacement(

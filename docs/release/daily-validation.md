@@ -23,3 +23,15 @@ cargo test --lib retained_text_file_exceeds_one_gib --offline --locked -j 1 -- -
 Test executable SHA-256 `635311092cce9328eedebfbc76d540eb39b5d4ee2d011328c0c78b8f3505dbc7`. Total test time 490.43 s. A process observation before restart reported a peak working set to that point of 75,866,112 bytes. No final peak was sampled. Both generation and calendar names identify the same bytes. This test exercises actual retained data, not sparse file extension. It does not measure continuous ingestion, numerical compression, recovery from lost power or the release executable.
 
 The original raw query verified the entire generation. A subsequent regression test damages the first group of a two-group file. A late point in the second group still reads correctly, selecting the first group fails and reopening rejects the store. A complete audit remains necessary to detect unrelated damage.
+
+## Dense and sparse coverage on Windows
+
+Run `node benchmarks/daily-scale.mjs PATH_TO_EXE PRIVATE_DIRECTORY` with at least 9 GiB free. The first day has 64 consecutive 4,096-row counter batches. Each of 512 other days contributes one observation. Insert one additional late sample into the first day. Verify the one-file-per-day count, unchanged identity of the next day's file, exact late point, counts, quality totals, extrema and averages by day. Repeat those aggregate assertions after restore and check replay. The 513 days are synthetic event dates. Timing includes local control operations.
+
+[First optimized candidate](../../benchmarks/evidence/windows-rc2-daily-72f17d0.json) at 72f17d0. The first daily consolidation took 910 ms. Replacing the 838,707-byte dense day with 262,145 rows took 817 ms and produced 841,915 bytes. The entire store measured 3,652,528 logical file bytes for 262,657 observations. Raw retrieval of the late point took 10.94 ms. Reading 513 intervals took 703 ms before and 783 ms after restore. The fixture checks aggregates over every retained row. It does not compare the serialized content of every row. Do not compare this counter workload to the large text test.
+
+## Why maintenance changed
+
+On 72f17d0 the three unfiltered 90-second screens measured 10,165, 20,137 and 29,948 unique acknowledgements/s in the scheduled window. At the highest rate all 2,880,000 attempts were ultimately accounted for, including 168,750 duplicates. The sender submitted 13,824 attempts after the window. Scheduled ACK p95/p99 were 636/902 ms and service ACK p99 was 579 ms. The candidate failed delivery and latency gates.
+
+A separate 48-second profile used the same reference machine and the same 32,000 offered/s settings with backup at 24 seconds. The partial expiry stage reached 675.39 ms, engine occupancy reached 675.92 ms, engine wait reached 675.88 ms, and native ingest reached 66.93 ms. These are maxima of nested stages. Do not sum them. The service had been repeatedly consolidating a growing partition and decoding it again inside the writer on partial expiry. [ADR 0042](../adr/0042-daily-archive.md) records the change. The profile does not qualify a sustained rate.

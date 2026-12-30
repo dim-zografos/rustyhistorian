@@ -60,6 +60,7 @@ pub struct Engine {
     limits: Limits,
     pub(crate) root: PathBuf,
     startup_files: Option<ReadDir>,
+    previous_consolidation_frontier: i64,
     // Drop the database connection before releasing ownership of its state directory.
     owner: Arc<StoreLifetime>,
 }
@@ -165,6 +166,7 @@ impl Engine {
             limits,
             root,
             startup_files,
+            previous_consolidation_frontier: 0,
             owner: Arc::new(StoreLifetime::new(lock)),
         })
     }
@@ -296,33 +298,27 @@ impl Engine {
         retention::advance(&self.connection, retained_from_ns)
     }
 
-    /// One bounded service maintenance step. The foreground reclaim operation
-    /// keeps its original one-segment semantics.
+    /// Pin the current maintenance inputs. Ingestion and queries remain available.
+    pub fn plan_reclamation(&self) -> Result<crate::ReclamationPlan, Error> {
+        self.reclamation(true)
+    }
+    fn reclamation(&self, background: bool) -> Result<crate::ReclamationPlan, Error> {
+        let lease = StoreLifetime::begin_maintenance(&self.owner)?;
+        segments::plan_reclamation(&self.root, &self.connection, lease, background)
+    }
+    pub fn publish_reclamation(
+        &mut self,
+        prepared: crate::PreparedReclamation,
+    ) -> Result<RetentionReport, Error> {
+        prepared.publish(&mut self.connection, &self.owner)
+    }
     pub fn reclaim_background(&mut self) -> Result<RetentionReport, Error> {
-        {
-            let _lease = StoreLifetime::begin_maintenance(&self.owner)?;
-            let cutoff = retention::cutoff(&self.connection)?;
-            if let Some(report) =
-                segments::expire_complete(&self.root, &mut self.connection, cutoff)?
-            {
-                return Ok(report);
-            }
-        }
-        self.reclaim_expired()
+        self.publish_reclamation(self.plan_reclamation()?.prepare()?)
     }
 
-    /// Reclaim one archived segment or one bounded recent batch below the durable cutoff.
+    /// Reclaim one archived generation below the durable cutoff.
     pub fn reclaim_expired(&mut self) -> Result<RetentionReport, Error> {
-        let _lease = StoreLifetime::begin_maintenance(&self.owner)?;
-        let retained_from_ns = retention::cutoff(&self.connection)?;
-        let (expired_rows, retired_segments) =
-            segments::prune_archived(&self.root, &mut self.connection, retained_from_ns)?
-                .map_or((0, 0), |n| (n, 1));
-        Ok(RetentionReport {
-            retained_from_ns,
-            expired_rows,
-            retired_segments,
-        })
+        self.publish_reclamation(self.reclamation(false)?.prepare()?)
     }
 
     /// Count observations below the cutoff that still occupy journal space.
@@ -346,7 +342,20 @@ impl Engine {
 
     pub fn plan_consolidation(&self) -> Result<Option<crate::ConsolidationPlan>, Error> {
         let lease = StoreLifetime::begin_maintenance(&self.owner)?;
-        segments::plan_consolidation(&self.root, &self.connection, lease)
+        segments::plan_consolidation(&self.root, &self.connection, lease, i64::MAX)
+    }
+
+    /// Avoid repeatedly rewriting a growing partition. A quiet cycle or an
+    /// explicit consolidation still finishes the ordinary daily generation.
+    pub fn plan_background_consolidation(
+        &mut self,
+    ) -> Result<Option<crate::ConsolidationPlan>, Error> {
+        let lease = StoreLifetime::begin_maintenance(&self.owner)?;
+        let frontier = segments::frontier(&self.connection)?;
+        let previous = self.previous_consolidation_frontier;
+        let plan = segments::plan_consolidation(&self.root, &self.connection, lease, previous)?;
+        self.previous_consolidation_frontier = frontier;
+        Ok(plan)
     }
     pub fn publish_consolidation(
         &mut self,

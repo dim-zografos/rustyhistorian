@@ -13,10 +13,11 @@ pub(crate) use scan::{FileSelection, read_cut, select_files};
 
 pub use maintenance::{
     CompactionReport, ConsolidationPlan, ExpirationSnapshot, PreparedConsolidation,
+    PreparedReclamation, ReclamationPlan,
 };
 pub(crate) use maintenance::{
-    IdentityIndex, collect_retired, collect_unreferenced, expiration_snapshot, expire_complete,
-    plan_consolidation, prune_archived, scan_directory, visit_candidates,
+    IdentityIndex, collect_retired, collect_unreferenced, expiration_snapshot, plan_consolidation,
+    plan_reclamation, scan_directory, visit_candidates,
 };
 
 use std::{
