@@ -26,7 +26,7 @@ export function summarizeStorage({ status, visibleRows, files, btrees }) {
   const receipts = allocated(t => receipt(t.owner) && t.name === t.owner);
   const receiptIndexes = allocated(t => receipt(t.owner) && t.name !== t.owner);
   const otherIndexes = allocated(t => !receipt(t.owner) && t.name !== t.owner);
-  const manifest = allocated(t => ["segments", "retired_segments", "catalogue_state"].includes(t.name));
+  const manifest = allocated(t => ["segments", "retired_segments", "catalogue_state", "calendar_v1", "archive_groups_v1"].includes(t.name));
   const used = allocated(() => true);
   const metadata = amount(used - receipts - receiptIndexes - otherIndexes - manifest);
   const unassignedPages = amount(files.database - used);

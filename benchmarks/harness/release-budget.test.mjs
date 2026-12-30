@@ -35,3 +35,25 @@ test("operational soak budget is limited to the explicit rolling 90-minute profi
     assert.equal(releaseBudget({...operation,...change}), null);
   }
 });
+
+test("daily calendar references count once and only known pairs may enter a stopped copy",async()=>{
+  const {mkdtempDisposable,mkdir,link,writeFile}=await import("node:fs/promises");
+  const {join}=await import("node:path");
+  const {storageSampler}=await import("./release-budget.mjs");
+  const {treeBytes}=await import("../sustained-lab.mjs");
+  const {inventory}=await import("./storage-cut.mjs");
+  await using lab=await mkdtempDisposable(join(process.cwd(),".links-test-"));
+  const state=join(lab.path,"state");
+  for(const name of ["archive/1970/01","catalogue/segments","wal"])await mkdir(join(state,name),{recursive:true});
+  for(const name of ["catalogue/forgehistorian.sqlite3","wal/1.rhw","wal/commits.rhi"])await writeFile(join(state,name),"x");
+  const gen=join(state,"catalogue/segments/segment-1-2-0-3-0.parquet");
+  await writeFile(gen,"abc");
+  await link(gen,join(state,"archive/1970/01/1970-01-01-unsigned.parquet"));
+  assert.equal(await treeBytes(state),6);
+  const bytes=await storageSampler(lab.path).sample();
+  assert.equal(bytes.logicalBytes,6);
+  assert.equal(bytes.history,3);
+  assert.equal((await inventory(state)).segments,3);
+  await link(gen,join(lab.path,"foreign"));
+  await assert.rejects(inventory(state));
+});

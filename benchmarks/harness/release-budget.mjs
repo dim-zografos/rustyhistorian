@@ -24,7 +24,7 @@ export function category(path) {
   if (path.startsWith("backups/")) return "backup";
   if (path.startsWith("restored/")) return "restore";
   if (path.startsWith("state/wal/")) return "wal";
-  if (path.startsWith("state/catalogue/segments/")) return "history";
+  if (path.startsWith("state/catalogue/segments/") || path.startsWith("state/archive/")) return "history";
   if (path.startsWith("state/catalogue/")) return "catalogue";
   return "artifacts";
 }
@@ -36,18 +36,22 @@ export function storageSampler(directory) {
   let active;
   async function measure() {
     const totals = {logicalBytes:0, wal:0, history:0, catalogue:0, backup:0, restore:0, artifacts:0};
+    const seen = new Set();
     let entries = 0;
     async function walk(relative) {
       for (const entry of await readdir(join(directory,relative), {withFileTypes:true})) {
         assert(++entries <= 32768, "Too many synthetic files");
         const path = relative + entry.name;
         try {
-          const info = await lstat(join(directory,path));
+          const info = await lstat(join(directory,path),{bigint:true});
           if (info.isDirectory()) await walk(path + "/");
           else {
             assert(info.isFile(), "Unexpected synthetic file type");
-            totals[category(path)] += info.size;
-            totals.logicalBytes += info.size;
+            const id = info.dev + ":" + info.ino;
+            if (info.nlink > 1n && seen.has(id)) continue;
+            if (info.nlink > 1n) seen.add(id);
+            totals[category(path)] += Number(info.size);
+            totals.logicalBytes += Number(info.size);
           }
         } catch (error) {
           if (error.code !== "ENOENT") throw error;

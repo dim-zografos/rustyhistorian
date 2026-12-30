@@ -5,6 +5,8 @@ target/
 /.history-limit-*/
 /.global-retention-*/
 /.calendar-history-*/
+/.daily-scale-*/
+/.links-test-*/
 /.admin-test-*/
 /.tls-rotation-*/
 /dist/

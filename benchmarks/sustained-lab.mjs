@@ -227,13 +227,19 @@ function signalOnExit(closed) {
   return controller.signal;
 }
 
-export async function treeBytes(directory) {
+export async function treeBytes(directory, seen = new Set()) {
   let sum = 0;
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);
     try {
-      if (entry.isDirectory()) sum += await treeBytes(path);
-      if (entry.isFile()) sum += (await stat(path)).size;
+      if (entry.isDirectory()) sum += await treeBytes(path, seen);
+      if (entry.isFile()) {
+        const {dev,ino,nlink,size} = await stat(path,{bigint:true});
+        const key = dev + ":" + ino;
+        if (nlink > 1n && seen.has(key)) continue;
+        if (nlink > 1n) seen.add(key);
+        sum += Number(size);
+      }
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
     }
