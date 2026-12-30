@@ -81,19 +81,18 @@ pub(super) async fn maintain_files(
 
         if compact {
             let _compact = profile::span("segment_compaction");
-            api.with_engine(|engine| {
-                if let Some(report) = engine.compact_segments()? {
-                    let counters = &api.diagnostics;
-                    counters.compactions.fetch_add(1, Relaxed);
-                    counters
-                        .compacted_observations
-                        .fetch_add(report.rows as u64, Relaxed);
-                    counters
-                        .compacted_input_segments
-                        .fetch_add(report.retired_segments as u64, Relaxed);
-                }
-                Ok(())
-            })?;
+            if let Some(plan) = api.with_engine(|engine| engine.plan_consolidation())? {
+                let prepared = plan.prepare()?;
+                let report = api.with_engine(|engine| engine.publish_consolidation(prepared))?;
+                let counters = &api.diagnostics;
+                counters.compactions.fetch_add(1, Relaxed);
+                counters
+                    .compacted_observations
+                    .fetch_add(report.rows as u64, Relaxed);
+                counters
+                    .compacted_input_segments
+                    .fetch_add(report.retired_segments as u64, Relaxed);
+            }
         }
         Ok(())
     })

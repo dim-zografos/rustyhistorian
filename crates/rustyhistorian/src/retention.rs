@@ -47,7 +47,18 @@ pub(crate) fn expire_native(
     if rows.iter().any(|r| r.event.event_time.unix_nanos >= cutoff) || state(tx)?.0 != cutoff {
         return Err(Error::Integrity("expiry crosses retention cutoff"));
     }
-    let n = rows.len() as i64;
+    expire_count(tx, rows.len() as i64, cutoff)
+}
+
+/// Call only after every removed row was verified against this cutoff.
+pub(crate) fn expire_count(
+    tx: &rusqlite::Transaction<'_>,
+    n: i64,
+    cutoff: i64,
+) -> Result<(), Error> {
+    if n <= 0 || state(tx)?.0 != cutoff {
+        return Err(Error::Integrity("invalid expiry count or cut"));
+    }
     if tx.execute(
         "UPDATE journal_state SET events=events-?1 WHERE singleton=1 AND events>=?1",
         [n],

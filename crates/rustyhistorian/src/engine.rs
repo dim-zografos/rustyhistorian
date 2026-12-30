@@ -59,7 +59,6 @@ pub struct Engine {
     pub(crate) connection: Connection,
     limits: Limits,
     pub(crate) root: PathBuf,
-    compaction_after: String,
     startup_files: Option<ReadDir>,
     // Drop the database connection before releasing ownership of its state directory.
     owner: Arc<StoreLifetime>,
@@ -159,12 +158,12 @@ impl Engine {
         } else {
             native_wal::Tail::recover(state, &connection, limits, target)?
         };
+        segments::recover_calendar(&root, &connection)?;
         Ok(Self {
             native,
             connection,
             limits,
             root,
-            compaction_after: String::new(),
             startup_files,
             owner: Arc::new(StoreLifetime::new(lock)),
         })
@@ -345,9 +344,21 @@ impl Engine {
         segments::expiration_snapshot(&self.root, &self.connection, cutoff, recent, pin)
     }
 
+    pub fn plan_consolidation(&self) -> Result<Option<crate::ConsolidationPlan>, Error> {
+        let lease = StoreLifetime::begin_maintenance(&self.owner)?;
+        segments::plan_consolidation(&self.root, &self.connection, lease)
+    }
+    pub fn publish_consolidation(
+        &mut self,
+        prepared: crate::PreparedConsolidation,
+    ) -> Result<CompactionReport, Error> {
+        prepared.publish(&mut self.connection, &self.owner)
+    }
     pub fn compact_segments(&mut self) -> Result<Option<CompactionReport>, Error> {
-        let _lease = StoreLifetime::begin_maintenance(&self.owner)?;
-        segments::compact(&self.root, &mut self.connection, &mut self.compaction_after)
+        let Some(plan) = self.plan_consolidation()? else {
+            return Ok(None);
+        };
+        self.publish_consolidation(plan.prepare()?).map(Some)
     }
 
     /// Remove obsolete files only when no reader can reference an earlier catalogue cut.

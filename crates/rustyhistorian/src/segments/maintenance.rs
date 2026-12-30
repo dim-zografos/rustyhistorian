@@ -6,14 +6,16 @@ use std::{fs, io::ErrorKind, path::Path};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 
 use super::{
-    DIR_NAME, File, ParquetRecordBatchReaderBuilder, Segment, check_directory, check_file,
-    prepare_segment, sync_directory, valid_filename,
+    DIR_NAME, File, ParquetRecordBatchReaderBuilder, Segment, calendar, check_directory,
+    check_file, sync_directory, valid_filename,
 };
-use crate::{Error, MAX_BATCH_ROWS, Measurement, ValueKind, columnar, journal, profile, retention};
+use crate::{Error, MAX_BATCH_ROWS, Measurement, columnar, journal, profile, retention};
 
 const IDENTITY_CACHE_FILES: usize = 512;
-const COMPACTION_SCAN: usize = 32;
-const MAX_COMPACTED_TEXT_ROWS: i64 = 512;
+mod daily;
+pub(crate) use daily::{intersects, plan_consolidation};
+type Bounds = (i64, i64, i64, i64);
+pub use daily::{ConsolidationPlan, PreparedConsolidation};
 const RETIRE_BATCH: usize = 32;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize)]
@@ -54,15 +56,29 @@ impl Input {
         )?)
     }
 
-    fn read(&self, directory: &Path) -> Result<Vec<Measurement>, Error> {
-        if !(1..=MAX_BATCH_ROWS as i64).contains(&self.rows) {
-            return Err(Error::Integrity(
-                "segment row count exceeds the storage format bound",
-            ));
-        }
-        let path = check_file(directory, &self.name, self.bytes, &self.digest)?;
+    fn visit(
+        &self,
+        directory: &Path,
+        selection: Option<(&Connection, Bounds)>,
+        mut visit: impl FnMut(Vec<Measurement>) -> Result<(), Error>,
+    ) -> Result<(), Error> {
         let kind = journal::decode_kind(self.kind)?;
-        let reader = ParquetRecordBatchReaderBuilder::try_new(File::open(path)?)?;
+        let (reader, expected) = if let Some((db, bounds)) = selection
+            && self.rows > MAX_BATCH_ROWS as i64
+        {
+            let proof = super::proof::load(db, &self.name, &self.digest)?;
+            let path = directory.join(&self.name);
+            if !valid_filename(&self.name) || !fs::symlink_metadata(&path)?.is_file() {
+                return Err(Error::Integrity("invalid daily path"));
+            }
+            super::proof::reader(&path, self.bytes, &proof, bounds)?
+        } else {
+            let path = check_file(directory, &self.name, self.bytes, &self.digest)?;
+            (
+                ParquetRecordBatchReaderBuilder::try_new(File::open(path)?)?,
+                self.rows,
+            )
+        };
         if reader.metadata().file_metadata().num_rows() != self.rows
             || (reader.schema() != &columnar::archive_batch(kind, &[])?.schema()
                 && reader.schema() != &columnar::batch(kind, &[])?.schema())
@@ -71,24 +87,40 @@ impl Input {
                 "segment metadata differs from the catalogue",
             ));
         }
-        let mut rows = Vec::with_capacity(self.rows as usize);
+        let mut count = 0i64;
         for batch in reader.with_batch_size(1024).build()? {
-            rows.extend(columnar::measurements(kind, &batch?)?);
-        }
-        if rows.len() != self.rows as usize
-            || rows.iter().any(|row| {
+            let rows = columnar::measurements(kind, &batch?)?;
+            if rows.iter().any(|row| {
                 row.event.event_time.unix_nanos.div_euclid(super::DAY_NS) != self.day
                     || !(self.first..=self.last).contains(&row.position.sequence)
-            })
-        {
-            return Err(Error::Integrity(
-                "segment rows differ from their catalogue bounds",
-            ));
+            }) {
+                return Err(Error::Integrity(
+                    "segment rows differ from their catalogue bounds",
+                ));
+            }
+            count += rows.len() as i64;
+            visit(rows)?;
         }
+        if count != expected {
+            return Err(Error::Integrity("segment row count differs from catalogue"));
+        }
+        Ok(())
+    }
+
+    fn read(&self, directory: &Path) -> Result<Vec<Measurement>, Error> {
+        if !(1..=MAX_BATCH_ROWS as i64).contains(&self.rows) {
+            return Err(Error::Capacity("use streaming segment reader"));
+        }
+        let mut rows = Vec::with_capacity(self.rows as usize);
+        self.visit(directory, None, |chunk| {
+            rows.extend(chunk);
+            Ok(())
+        })?;
         Ok(rows)
     }
 
-    fn retire(&self, connection: &Connection) -> Result<(), Error> {
+    fn retire(&self, connection: &Connection) -> Result<bool, Error> {
+        let linked = calendar::retiring(connection, self.day, self.kind, &self.name)?;
         connection.execute(
             "INSERT INTO retired_segments VALUES (?1, ?2)",
             (&self.name, self.bytes),
@@ -98,7 +130,7 @@ impl Input {
                 "replacement input is absent from the catalogue",
             ));
         }
-        Ok(())
+        Ok(linked)
     }
 }
 
@@ -109,6 +141,7 @@ pub(crate) fn expire_complete(
     connection: &mut Connection,
     cutoff: i64,
 ) -> Result<Option<crate::RetentionReport>, Error> {
+    calendar::repair(root, connection)?;
     const FILE_LIMIT: usize = 12;
     const ROW_LIMIT: usize = 8192;
     let _time = profile::span("native_expire_complete");
@@ -134,16 +167,11 @@ pub(crate) fn expire_complete(
         if report.expired_rows + input.rows as usize > ROW_LIMIT && report.retired_segments > 0 {
             break;
         }
-        let rows = {
-            let _read = profile::span("native_expire_verify_decode");
-            input.read(&directory)?
-        };
-        {
-            let _update = profile::span("native_expire_receipts");
-            retention::expire_native(&tx, &rows, cutoff)?;
-            input.retire(&tx)?;
-        }
-        report.expired_rows += rows.len();
+        input.visit(&directory, None, |rows| {
+            retention::expire_native(&tx, &rows, cutoff)
+        })?;
+        input.retire(&tx)?;
+        report.expired_rows += input.rows as usize;
         report.retired_segments += 1;
         #[cfg(test)]
         crate::recovery_tests::checkpoint("inside_native_expiry");
@@ -154,6 +182,7 @@ pub(crate) fn expire_complete(
     }
     #[cfg(test)]
     crate::recovery_tests::checkpoint("after_native_expiry");
+    calendar::repair(root, connection)?;
     Ok(Some(report))
 }
 
@@ -162,6 +191,7 @@ pub(crate) fn prune_archived(
     connection: &mut Connection,
     retained_from_ns: i64,
 ) -> Result<Option<usize>, Error> {
+    calendar::repair(root, connection)?;
     let _prune = profile::span("retention_archive");
     let next = connection
         .query_row(
@@ -175,109 +205,28 @@ pub(crate) fn prune_archived(
         return Ok(None);
     };
     let input = Input::get(connection, name)?;
-    let directory = root.join(DIR_NAME);
-    let (expired, keep): (Vec<_>, Vec<_>) = input
-        .read(&directory)?
-        .into_iter()
-        .partition(|row| row.event.event_time.unix_nanos < retained_from_ns);
-    if expired.is_empty() {
-        return Err(Error::Integrity(
-            "segment has no rows below its reported cutoff",
-        ));
+    let (candidate, expired) =
+        daily::rewrite(root, std::slice::from_ref(&input), Some(retained_from_ns))?;
+    if expired == 0 {
+        return Err(Error::Integrity("no rows below reported cutoff"));
     }
-    let replacement = if keep.is_empty() {
-        None
-    } else {
-        Some(replacement(root, &directory, &input, input.last, keep)?)
-    };
-
     let tx = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    retention::expire_native(&tx, &expired, retained_from_ns)?;
-    input.retire(&tx)?;
-    let candidate = replacement
-        .map(|candidate| candidate.publish_replacement(&tx))
-        .transpose()?;
+    retention::expire_count(&tx, expired, retained_from_ns)?;
+    let linked = input.retire(&tx)?;
+    let candidate = candidate.map(|c| c.publish_replacement(&tx)).transpose()?;
+    if linked && let Some(s) = &candidate {
+        calendar::register(&tx, s.day, s.kind, &s.file.name, &s.file.digest)?;
+    }
     #[cfg(test)]
     crate::recovery_tests::checkpoint("before_retention_commit");
     commit_replacement(tx, candidate)?;
     #[cfg(test)]
     crate::recovery_tests::checkpoint("after_retention_commit");
-    Ok(Some(expired.len()))
+    calendar::repair(root, connection)?;
+    Ok(Some(expired as usize))
 }
 
-pub(crate) fn compact(
-    root: &Path,
-    connection: &mut Connection,
-    after: &mut String,
-) -> Result<Option<CompactionReport>, Error> {
-    let _compact = profile::span("archive_compaction");
-    let inputs = {
-        let mut query = connection
-            .prepare("SELECT name FROM segments WHERE name > ?1 ORDER BY name LIMIT ?2")?;
-        query
-            .query_map((after.as_str(), COMPACTION_SCAN as i64), |row| {
-                row.get::<_, String>(0)
-            })?
-            .collect::<Result<Vec<_>, _>>()?
-    };
-    *after = if inputs.len() == COMPACTION_SCAN {
-        inputs.last().cloned().unwrap_or_default()
-    } else {
-        String::new()
-    };
-    for name in inputs {
-        let first = Input::get(connection, name)?;
-        let maximum = if journal::decode_kind(first.kind)? == ValueKind::Text {
-            MAX_COMPACTED_TEXT_ROWS
-        } else {
-            MAX_BATCH_ROWS as i64
-        };
-        if first.rows >= maximum {
-            continue;
-        }
-        let neighbour = connection
-            .query_row(
-                "SELECT name FROM segments WHERE kind = ?1 AND day = ?2 AND min_sequence > ?3
-                 ORDER BY min_sequence LIMIT 1",
-                (first.kind, first.day, first.first),
-                |row| row.get::<_, String>(0),
-            )
-            .optional()?;
-        let Some(neighbour) = neighbour else {
-            continue;
-        };
-        let second = Input::get(connection, neighbour)?;
-        if first.rows + second.rows > maximum {
-            continue;
-        }
-        if second.first <= first.last {
-            return Err(Error::Integrity(
-                "adjacent segments have overlapping commit ranges",
-            ));
-        }
-        let directory = root.join(DIR_NAME);
-        let mut rows = first.read(&directory)?;
-        rows.extend(second.read(&directory)?);
-        let count = rows.len();
-        let candidate = replacement(root, &directory, &first, second.last, rows)?;
-        let tx = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        first.retire(&tx)?;
-        second.retire(&tx)?;
-        let candidate = candidate.publish_replacement(&tx)?;
-        #[cfg(test)]
-        crate::recovery_tests::checkpoint("before_compact_commit");
-        commit_replacement(tx, Some(candidate))?;
-        #[cfg(test)]
-        crate::recovery_tests::checkpoint("after_compact_commit");
-        after.clear();
-        return Ok(Some(CompactionReport {
-            rows: count,
-            retired_segments: 2,
-        }));
-    }
-    Ok(None)
-}
-
+#[cfg(test)]
 fn replacement(
     root: &Path,
     directory: &Path,
@@ -289,7 +238,7 @@ fn replacement(
         "segment-{}-{last}-{}-{}",
         first.first, first.day, first.kind
     );
-    let candidate = prepare_segment(directory, &prefix, first.kind, first.day, rows)?;
+    let candidate = super::prepare_segment(directory, &prefix, first.kind, first.day, rows)?;
     sync_directory(root, directory)?;
     Ok(candidate)
 }
@@ -545,6 +494,15 @@ pub(crate) fn visit_candidates(
             let _skip = profile::span("identity_segment_skipped");
             continue;
         }
+        if segment.rows > MAX_BATCH_ROWS as i64 {
+            segment.visit(&directory, Some((db, bounds)), |rows| {
+                for row in rows {
+                    visit(row)?
+                }
+                Ok(())
+            })?;
+            continue;
+        }
         let rows = {
             let _read = profile::span("identity_segment_read");
             segment.read(&directory)?
@@ -579,11 +537,13 @@ impl ExpirationSnapshot {
         let mut q = db.prepare(PARTIAL)?;
         for name in q.query_map([self.cutoff], |r| r.get::<_, String>(0))? {
             let input = Input::get(&db, name?)?;
-            total += input
-                .read(&self.directory)?
-                .iter()
-                .filter(|r| r.event.event_time.unix_nanos < self.cutoff)
-                .count() as i64;
+            input.visit(&self.directory, None, |rows| {
+                total += rows
+                    .iter()
+                    .filter(|r| r.event.event_time.unix_nanos < self.cutoff)
+                    .count() as i64;
+                Ok(())
+            })?;
         }
         Ok(total)
     }

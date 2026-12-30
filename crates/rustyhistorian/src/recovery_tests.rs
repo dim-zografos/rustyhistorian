@@ -144,7 +144,7 @@ fn worker() {
         Ok("inside_native_expiry" | "after_native_expiry") => {
             engine.reclaim_background().unwrap();
         }
-        Ok("before_compact_commit" | "after_compact_commit") => {
+        Ok("before_compact_commit" | "after_compact_commit" | "daily_staged") => {
             engine.compact_segments().unwrap();
         }
         Ok("before_tag_update") => {
@@ -1178,4 +1178,25 @@ fn recording_kill_on_each_side_of_native_commit() {
                 .replayed
         );
     }
+}
+
+#[test]
+fn daily_link_replacement_recovers_after_interrupted_rename() {
+    let dir = tempfile::tempdir().unwrap();
+    seed_native(dir.path());
+    let mut store = Engine::open(dir.path(), Limits::default()).unwrap();
+    store.flush().unwrap();
+    store.compact_segments().unwrap();
+    store.ingest(batch("late", 0)).unwrap();
+    store.flush().unwrap();
+    drop(store);
+    interrupt_at(dir.path(), "daily_staged");
+    let store = Engine::open(dir.path(), Limits::default()).unwrap();
+    let path = dir
+        .path()
+        .join("archive/1970/01/1970-01-01-unsigned.parquet");
+    assert!(path.exists());
+    assert!(!path.with_extension("parquet.next").exists());
+    assert_eq!(store.raw(TAG, RANGE, 2).unwrap().len(), 2);
+    assert_eq!(store.storage_status().unwrap().active_segments, 1);
 }

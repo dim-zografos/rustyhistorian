@@ -1,14 +1,21 @@
 // Copyright 2026 Dimitrios Zografos
 // SPDX-License-Identifier: Apache-2.0
 
+mod calendar;
+#[cfg(test)]
+mod daily_tests;
 mod maintenance;
+mod proof;
+pub(crate) use calendar::recover_calendar;
 mod scan;
 pub(crate) use scan::{FileSelection, select_files};
 
-pub use maintenance::{CompactionReport, ExpirationSnapshot};
+pub use maintenance::{
+    CompactionReport, ConsolidationPlan, ExpirationSnapshot, PreparedConsolidation,
+};
 pub(crate) use maintenance::{
-    IdentityIndex, collect_retired, collect_unreferenced, compact, expiration_snapshot,
-    expire_complete, prune_archived, scan_directory, visit_candidates,
+    IdentityIndex, collect_retired, collect_unreferenced, expiration_snapshot, expire_complete,
+    plan_consolidation, prune_archived, scan_directory, visit_candidates,
 };
 
 use std::{
@@ -386,6 +393,7 @@ struct WrittenFile {
     bytes: i64,
     digest: [u8; 32],
     keep: bool,
+    proof: Option<Vec<u8>>,
 }
 
 impl WrittenFile {
@@ -408,28 +416,7 @@ impl Drop for WrittenFile {
     }
 }
 
-fn write_segment(
-    directory: &Path,
-    prefix_name: &str,
-    batch: &RecordBatch,
-) -> Result<WrittenFile, Error> {
-    crate::filesystem::require_space(
-        directory,
-        (batch.get_array_memory_size() as u64)
-            .saturating_mul(2)
-            .saturating_add(1 << 20),
-    )?;
-    let (name, path, file) = reserve_file(directory, prefix_name)?;
-    let mut candidate = WrittenFile {
-        name,
-        path,
-        bytes: 0,
-        digest: [0; 32],
-        keep: false,
-    };
-    let mut file = file;
-    #[cfg(test)]
-    crate::recovery_tests::checkpoint("unpublished_segment");
+fn encoding(batch: &RecordBatch) -> Result<WriterProperties, Error> {
     // Use standard lossless encodings. Preserve the existing schema, ordering,
     // timestamp precision and exact binary64 bit patterns, including signed zero.
     let mut options =
@@ -450,7 +437,33 @@ fn write_segment(
             .set_column_dictionary_enabled("value".into(), false)
             .set_column_encoding("value".into(), Encoding::BYTE_STREAM_SPLIT);
     }
-    let properties = options.build();
+    Ok(options.build())
+}
+
+fn write_segment(
+    directory: &Path,
+    prefix_name: &str,
+    batch: &RecordBatch,
+) -> Result<WrittenFile, Error> {
+    crate::filesystem::require_space(
+        directory,
+        (batch.get_array_memory_size() as u64)
+            .saturating_mul(2)
+            .saturating_add(1 << 20),
+    )?;
+    let (name, path, file) = reserve_file(directory, prefix_name)?;
+    let mut candidate = WrittenFile {
+        name,
+        path,
+        bytes: 0,
+        digest: [0; 32],
+        keep: false,
+        proof: None,
+    };
+    let mut file = file;
+    #[cfg(test)]
+    crate::recovery_tests::checkpoint("unpublished_segment");
+    let properties = encoding(batch)?;
     {
         #[cfg(test)]
         crate::recovery_tests::io_fault("archive_disk_full", ErrorKind::StorageFull)?;
@@ -559,6 +572,9 @@ impl Segment {
                 self.min_sequence, self.max_sequence, self.rows, self.file.bytes, self.file.digest.as_slice(),
             ],
         )?;
+        if let Some(proof) = &self.file.proof {
+            proof::save(tx, &self.file.name, &self.file.digest, proof)?;
+        }
         Ok(())
     }
 }
