@@ -64,7 +64,7 @@ The service enforced the cutoff but pending physical expiry peaked at 363,055 ro
 
 All three passed the short delivery check. At 32,000 attempts/s the sender accounted for 2,711,250 unique durable observations and 168,750 duplicates inside the window. Scheduled ACK p50/p95/p99 were 53.61/71.46/93.27 ms. Online backup took 1.82 s and restore took 1.80 s. There were 85 raw, 84 latest and 84 aggregate successes with no failed queries. Each mode requires at least 100 observations for the latency gate and the minimum mixed window is 900 seconds.
 
-**Retention remains open.** At the highest rate the pending physical expiry peak was 39,557 rows (limit 96,000) and the last sample was 2,900. The mean of the last four samples exceeded the first four by 16,111.75 rows (limit 16,000). The first group started before the first full retention window elapsed. Preserve this failure and the original thresholds. The different observation durations rule out a direct comparison of peak backlog with the earlier half hour. A fresh `half` run and its independent audit are still required before `hour` on this executable. Use a separate label for each stage and keep builds and other tests idle through the audit.
+**Retention remains open.** At the highest rate the pending physical expiry peak was 39,557 rows (limit 96,000) and the last sample was 2,900. The mean of the last four samples exceeded the first four by 16,111.75 rows (limit 16,000). The first group started before the first full retention window elapsed. Preserve this failure and the original thresholds. The different observation durations rule out a direct comparison of peak backlog with the earlier half hour. Require a fresh `half` run and its independent audit before `hour` on this executable. Use a separate label for each stage and keep builds and other tests idle through the audit.
 
 ### Restored history on the packaged executable
 
@@ -72,3 +72,17 @@ The extracted server had the same executable digest. The following single local 
 
 - [Dense and sparse daily fixture](../../benchmarks/evidence/windows-rc2-854da53-daily-scale-2026-12-30.json). The 513-day test verified bucket results covering 262,657 observations before and after restore. A late point replaced the dense day in 1.96 s (838,707 to 841,915 bytes). Point lookup took 19.88 ms. The interval requests took 1.21 s before and 1.38 s after restore.
 - [Five-type calendar fixture](../../benchmarks/evidence/windows-rc2-854da53-calendar-history-2026-12-30.json). The 1-, 5- and 10-year float queries returned 12, 60 and 120 points in 49.66, 165.12 and 408.67 ms. Late backfill was visible before flush. Restore reconciled 2,649 observations including 2,048 extra unsigned points. Reproduce with `node benchmarks/calendar-history.mjs PATH_TO_EXE PRIVATE_DIRECTORY`. The 602 checkpoint segments in this fixture measure sparse history before daily consolidation.
+
+## Audited 30 minutes on the revised Windows executable
+
+**Passed on 30 December 2026.** The same Windows 11 host was connected to external power. The [binary](rc2.md#private-windows-build) is unchanged from the revised screens. The [capture](../../benchmarks/evidence/windows-rc2-854da53-half-2026-12-30.json) and [independent audit](../../benchmarks/evidence/windows-rc2-854da53-half-audit-2026-12-30.json) used checkout `2c534e5`, which adds documentation and evidence to the executable source `854da53`. Use the same unfiltered reference configuration and `half` stage. Recheck the pair without a running server using Node 26.
+
+```sh
+node benchmarks/harness/verify-trial.mjs benchmarks/evidence/windows-rc2-854da53-half-2026-12-30.json benchmarks/evidence/windows-rc2-854da53-half-audit-2026-12-30.json 30000
+```
+
+All 57,600,000 attempts were delivered. The service acknowledged 54,224,036 new observations inside the scheduled window (30,124.46/s), plus 964 after close and 3,375,000 duplicates. Scheduled ACK p50/p95/p99 were 32.59/47.66/62.12 ms. Raw, latest and aggregate p99 were 80.69/54.72/82.71 ms across 5,066 successful queries. There were no failed requests or maintenance errors. Physical expiry peaked at 40,067 pending rows, with a mean change of +1,428.77 and 5,263 remaining in the final sample. All limits passed. The earlier failed half hour used battery power. Changes in CPU time and latency cannot be attributed to the scheduling fix alone.
+
+Server CPU was 1,376.36 s over 1,799.58 s of samples. Peak working set was 87,642,112 bytes. Minimum free space was 13,636,599,808 bytes. Physical I/O counters were unavailable. The online backup took 699.56 ms, its sample restore took 725.06 ms and native reopen took 87.18 ms. Independent verification reconciled the backup at 27,120,692 identities, including 457,567 visible rows. Final reconciliation covered 54,233,192 identities including the seed. Of these 53,800,318 were outside retention and 432,874 remained visible.
+
+The isolated storage copy occupied 11,976,645 logical bytes before cleanup, 3,927,487 after draining and 2,598,434 after four compactions and revalidation. Settled space included 2,348,426 bytes of Parquet (5.43 bytes per retained observation), 249,856 bytes of catalogue, 48 bytes of WAL and a 104-byte witness. Total space was 6.00 logical bytes per retained observation under 15-second retention. The same allocation and workload limitations apply as above.
