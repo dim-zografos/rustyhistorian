@@ -71,9 +71,12 @@ jobs:
         run: cargo install cargo-deny --version 0.22.3 --locked
 
       - name: Verify the locked dependency graph
-        run: cargo deny --locked check
+        run: |
+          cargo deny --locked check
+          cargo deny --locked --manifest-path desktop/Cargo.toml --config deny.toml check
       - run: cargo install cargo-audit --version 0.23.0 --locked
       - run: cargo audit --file Cargo.lock
+      - run: cargo audit --file desktop/Cargo.lock
 
   native:
     name: Native checks (${{ matrix.os }})
@@ -87,6 +90,7 @@ jobs:
             extension: .exe
           - os: windows-2025
             target: x86_64-pc-windows-msvc
+            extension: .exe
           - os: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
             exchange: linux
@@ -127,6 +131,20 @@ jobs:
       - name: Test the backend workspace
         if: ${{ hashFiles('Cargo.toml') != '' }}
         run: cargo test --workspace --locked --target ${{ matrix.target }}
+
+      - name: Check standalone local desktop client
+        shell: bash
+        run: |
+          cargo fmt --manifest-path desktop/Cargo.toml -- --check
+          cargo clippy --locked --manifest-path desktop/Cargo.toml --all-targets --target ${{ matrix.target }} -- -D warnings
+          cargo test --locked --manifest-path desktop/Cargo.toml --target ${{ matrix.target }}
+          cargo build --locked --manifest-path desktop/Cargo.toml --target ${{ matrix.target }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+      - name: Test native client against a disposable loopback historian
+        run: node tests/desktop-local.mjs target/${{ matrix.target }}/debug/rustyhistorian${{ matrix.extension }} desktop/target/${{ matrix.target }}/debug/rustyhistorian-admin${{ matrix.extension }}
 
       - name: Exercise Linux recovery fixtures without mounting or filling a filesystem
         if: runner.os == 'Linux'

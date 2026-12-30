@@ -25,7 +25,7 @@ Start with the [local pressure example](../README.md#quick-start). It exercises 
 
 | Task | Guide |
 |---|---|
-| Administration and monitoring | [Console roles and counters](operations.md#administration-and-monitoring) · [Trusted local commands](design/foreground.md) |
+| Administration and monitoring | [Native desktop client](../desktop/README.md) · [Console roles and counters](operations.md#administration-and-monitoring) · [Trusted local commands](design/foreground.md) |
 | Retention and compaction | [Expiry and file lifecycle](operations.md#retention-and-compaction) |
 | Backup and restore | [Capture and recovery protocol](design/backup-restore.md) · [Operator commands](release/INSTALL.md#administration-and-recovery) |
 | Performance and storage sizing | [Measured workload](../benchmarks/release-candidate.md#branded-windows-foreground-qualification) · [Capacity planning](operations.md#storage-sizing) |

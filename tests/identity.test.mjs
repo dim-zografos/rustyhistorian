@@ -32,7 +32,7 @@ test('both offline console pages identify the creator and license without an ext
 });
 
 test('first-party source files carry an SPDX license without changing interpreter directives',()=>{
-  const files=execFileSync('git',['ls-files','-z','crates','scripts','deployment','installers','tools','examples','tests','benchmarks'],{encoding:'utf8'}).split('\0');
+  const files=execFileSync('git',['ls-files','-z','crates','desktop','scripts','deployment','installers','tools','examples','tests','benchmarks'],{encoding:'utf8'}).split('\0');
   for(const file of files.filter(f=>/\.(rs|sql|css|html|mjs|js|ps1|py|sh|service)$|\/linux\/(postinst|postrm|prerm)$/.test(f))){
     assert.match(text(file).slice(0,480),/SPDX-License-Identifier: Apache-2.0/,file);
     if (/\.sh$|\/linux\/(postinst|postrm|prerm)$/.test(file)) assert(text(file).startsWith('#!'),file);

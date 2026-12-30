@@ -29,7 +29,7 @@ An editor can import distinct original occurrences or explicitly correct an inst
 
 ## Administration and monitoring
 
-Use distinct browser profiles for each client certificate. At `/admin`, an operator sees service and storage counters, a tag administrator manages the registry, and a backup operator initiates capture. A configuration draft needs local review and activation. A reader uses `/history`. Check the refresh time and connection indicator before trusting displayed values.
+Use the [local desktop application](../desktop/README.md) with one profile per certificate. Operators can review service and storage counters, tag administrators manage the registry and backup operators initiate capture. Readers can compare observations. Refresh before relying on a snapshot. Closing the application leaves the service running. The existing embedded routes remain available to authorized clients while desktop qualification is pending.
 
 Record readiness, committed and archived sequence, queues, pending expiry, history timeouts, maintenance errors, free space and the last verified backup. Observe rates over comparable intervals. Correlate with Windows SCM events or the systemd journal. A responsive listener alone cannot establish recoverability.
 
@@ -41,7 +41,7 @@ Operator status shows the smaller available byte count, the reserve and whether 
 
 ## Retention and compaction
 
-Retention is **off by default**. Set at most one non-null period in the service JSON. To keep one calendar month use `"retention_months": 1`. To keep ten years use `"retention_years": 10` and remove the previous setting. In the operator console open **Service settings → Prepare a settings change**, choose a period and unit, then merge the generated fields into the service configuration. A blank period disables future advancement. Run `rustyhistorian check-config server.json` before restarting the service. Back up before shortening the period.
+Retention is **off by default**. Set at most one non-null period in the service JSON. To keep one calendar month use `"retention_months": 1`. To keep ten years use `"retention_years": 10` and remove the previous setting. In the desktop operator profile choose **Retention**, then **Save settings draft**. Merge the generated fields into the service configuration. Choose **Unlimited** to disable future advancement. Run `rustyhistorian check-config server.json` before restarting the service. Back up before shortening the period.
 
 Startup and maintenance subtract the period from the current UTC clock. Calendar periods preserve the time of day and clamp a missing date to the final day of the destination month. For example, 31 March 2024 at noon minus one month is 29 February at noon. Samples at the cutoff remain eligible. The same cutoff applies to all tags, backfills and versions. Ensure the host clock is correct before enabling expiry.
 

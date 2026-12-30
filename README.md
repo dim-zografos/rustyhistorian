@@ -28,6 +28,12 @@ node examples/quickstart.mjs
 
 The [example](examples/quickstart.mjs) creates a temporary store and certificates, binds to loopback and writes a pressure sample of 5.2 bar. It retries the sample, sends out-of-order data, backfills history, corrects eight readings and checks a restored backup. It stops its own processes and removes its temporary private keys. The final line should read `Restored tag and both 60-row views match.`
 
+## Local administration
+
+The next candidate includes a [native desktop client](desktop/README.md) for the local service. It runs independently of the historian and uses role-specific certificates. The RC1 packages and history screenshot describe the earlier embedded console.
+
+![Local operator application on Windows with a synthetic service](docs/images/desktop.png)
+
 ## Explore the history
 
 The reader view compares ORIGINAL and LATEST at one commit. In this example the eight corrected points fall below the original readings. Both series preserve source timestamps.
@@ -36,7 +42,7 @@ The reader view compares ORIGINAL and LATEST at one commit. In this example the 
 
 The operator view shows recent writes, archive work, query activity and errors. Separate certificate roles manage tags and create online backups. Restore requires offline access to a new directory.
 
-![Operations console showing the native WAL, queue, storage lifecycle and query counters](docs/images/admin.png)
+[Earlier RC1 operator view](docs/images/admin.png)
 
 Both images use the candidate's actual embedded console and synthetic responses from the quick start. [Capture details](assets/README.md)
 

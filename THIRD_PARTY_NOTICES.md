@@ -20,6 +20,10 @@ Native service lifecycle uses `windows-service` 0.8.1 on Windows and `sd-notify`
 
 Generate and review the dependency graph and SBOM for each release target. Include the applicable license and notice texts, copyright notices and native bundled libraries in the release artifact as required. Keep the development-only dependency probe and tools identifiable in a separate inventory. See the [commercial dependency policy](docs/dependency-policy.md).
 
+## Desktop development build
+
+The [desktop lockfile](desktop/Cargo.lock) is independent of the service graph. The client uses egui and eframe 0.38.1 (MIT OR Apache-2.0), native platform graphics and system fonts. The QA-only screenshot encoder uses image 0.25.10. Verify the selected graphics stack, platform bindings, TLS components and native build tools for each target before bundling. Existing service inventories do not cover the desktop program.
+
 ## Candidate packages
 
 The package inventory includes available Cargo license and notice files, the Rust bindings' bundled AWS-LC and Zstandard licenses, and the supplemental texts for two crates without root license files. The source revisions come from each locked crate's cargo_vcs_info metadata.

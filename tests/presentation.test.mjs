@@ -36,6 +36,7 @@ test('local brand assets, release identity and screenshots match the documentati
   for (const [file,width,height] of [
     ['assets/brand/social.png',1280,640],
     ['docs/images/admin.png',1440,859],
+    ['docs/images/desktop.png',1136,780],
     ['docs/images/history.png',1440,832],
   ]) {
     const bytes=readFileSync(file);

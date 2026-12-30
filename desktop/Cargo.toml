@@ -1,0 +1,33 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "rustyhistorian-admin"
+version = "1.0.0-rc.2"
+edition = "2024"
+rust-version = "1.101"
+authors = ["Dimitrios Zografos"]
+license = "Apache-2.0"
+description = "Local desktop administration for RustyHistorian"
+publish = false
+
+[profile.dev]
+debug = 0
+
+[profile.test]
+debug = 0
+
+[features]
+screenshots = ["dep:image"]
+
+[dependencies]
+image = { version = "=0.25.10", default-features = false, features = ["png"], optional = true }
+eframe = { version = "=0.38.1", default-features = false, features = ["glow", "system_fonts", "wayland", "x11"] }
+http-body-util = "=0.1.5"
+hyper = { version = "=1.13.1", default-features = false, features = ["client", "http1"] }
+hyper-util = { version = "=0.1.22", default-features = false, features = ["tokio"] }
+rustls = { version = "=0.23.49", default-features = false, features = ["aws_lc_rs", "std"] }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = { version = "=1.0.157", features = ["float_roundtrip"] }
+tokio = { version = "=1.55.0", features = ["rt", "net", "time"] }
+tokio-rustls = { version = "=0.26.6", default-features = false, features = ["aws_lc_rs"] }

@@ -1,0 +1,7 @@
+{
+  "role": "operator",
+  "port": 8086,
+  "ca": "ca.pem",
+  "certificate": "operator.pem",
+  "key": "operator.key"
+}
