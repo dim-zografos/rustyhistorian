@@ -1,6 +1,6 @@
 # 1.0.0-rc.1 • native Windows workload record
 
-Foreground evidence only. Historical commit references identify earlier engineering builds. The synthetic records omit the vendor sizing estimate. Binary hashes and all measured counts are preserved. A successful screen cannot qualify a sustained rate. Use the same binary and configuration across selected runs. These are native foreground server measurements with loopback mutual TLS. No installed-SCM, Ubuntu or vendor performance result is implied.
+Foreground evidence only. Historical commit references identify earlier engineering builds. Binary hashes and all measured counts are preserved. A successful screen cannot qualify a sustained rate. Use the same binary and configuration across selected runs. These are native foreground server measurements with loopback mutual TLS. These runs measure only the Windows foreground process.
 
 ## Reference configuration
 

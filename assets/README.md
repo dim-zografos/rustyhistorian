@@ -1,6 +1,6 @@
 # RustyHistorian artwork
 
-Copyright 2026 Dimitrios Zografos. Original project artwork, diagrams, synthetic fixtures and console captures are distributed under [Apache-2.0](../LICENSE). The project uses system fonts. No font files, external icon packs, vendor images or tracking pixels are included.
+Copyright 2026 Dimitrios Zografos. Original project artwork, diagrams, synthetic fixtures and console captures are distributed under [Apache-2.0](../LICENSE). The project uses system fonts. No font files, external icon packs or tracking pixels are included.
 
 | Asset | Use |
 |---|---|
