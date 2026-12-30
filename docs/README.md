@@ -2,6 +2,8 @@
 
 Start with the [local pressure example](../README.md#quick-start). It exercises a disposable instance, including retry and recovery. For an installed evaluation, use the platform instructions and keep the data directory separate from the executable.
 
+[Tour the native desktop preview](desktop-preview.md) for a walkthrough of tag setup, recording rules, sample inspection, retention and backups. These screens show the RC2 development build. RC1 uses the [embedded console](operations.md#administration-and-monitoring).
+
 ## Set up a node
 
 | Task | Guide |
