@@ -371,7 +371,9 @@ impl eframe::App for Console {
                 ui.ctx().request_screenshot(move |pixels| {
                     let data: Vec<_> = pixels.pixels().iter().flat_map(|p| p.to_array()).collect();
                     assert!(
-                        data.as_chunks::<4>().0.iter()
+                        data.as_chunks::<4>()
+                            .0
+                            .iter()
                             .any(|p| p[0] > 100 && p[1] > 100 && p[2] > 100)
                     );
                     let output =
