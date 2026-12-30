@@ -108,3 +108,24 @@ All 115,200,000 attempts were delivered. The service acknowledged 108,449,036 un
 Online backup took 729.75 ms and its sample restore took 920.19 ms. Native reopen took 64.15 ms. The midpoint audit verified 54,234,156 identities and 468,429 visible rows. The final audit reconciled 108,458,192 identities including the seed. Of these 108,036,833 were outside retention and 421,359 remained visible. Reconciliation includes independent source reconstruction, retained values, timestamps, quality, retries, tag metadata and the midpoint commit prefix. Counts before the retention cutoff do not imply those rows are still available.
 
 The isolated storage copy occupied 4,007,064 logical bytes before cleanup, 3,791,336 after draining and 2,526,484 after compaction and revalidation. Settled space included 2,276,476 bytes of Parquet (5.40 bytes per retained observation), 249,856 bytes of catalogue, 48 bytes of WAL and a 104-byte witness. Total space was 6.00 logical bytes per retained observation. Peak overlapping segment bytes during offline replacement were 4,245,417. These measurements cover the 15-second window on this workload only. Disk allocation, installed services, selective recording throughput, long retention, native Linux and device faults require separate evidence.
+
+## One retained file over 1 GiB on the packaged server
+
+[Windows evidence](../../benchmarks/evidence/windows-rc2-854da53-daily-text-2026-12-30.json) from 30 December 2026 UTC, 31 December local time. Same packaged server digest, reference machine and external power as the audited hour. Run `node benchmarks/daily-text.mjs PATH_TO_EXE PRIVATE_DIRECTORY` with a trusted binary and at least 12 GiB free on the result volume. Never use an installation directory. The opt-in fixture checks space before expensive operations and samples the actual volume every 250 ms. A breach of the reserve plus 320 MiB, or a failed space check, aborts the disposable workload. The large-file control session allows up to ten minutes per response. Server and sustained test deadlines are unchanged.
+
+The first run encountered Windows access denied during consolidation under restricted filesystem permissions. No success record was saved. A fresh isolated run with hard link support completed. A deterministic xorshift32 generator (seed 1701) produces 16 KiB base64 text per event. Each checkpoint contains two batches of 240 readings, with two nanoseconds between source times. One additional late reading fills a gap in the same UTC day. Retention and filtering were off.
+
+| Phase | Result |
+|---|---|
+| 186 checkpoints | 1,101,869,876 bytes in 27.56 s |
+| Initial consolidated file | 1,101,515,403 bytes in 24.70 s |
+| Late replacement | 89,281 rows, 1,101,527,766 bytes in 28.70 s |
+| Input and replacement overlap | 2,203,060,775 bytes before collection |
+| Writer peak working set | 91,439,104 bytes across 82 samples |
+| Restart and restored open | 1.53 s and 1.59 s |
+| Last-point query after restart and restore | 28.72 ms and 30.70 ms |
+| Three-point retry after restart and restore | 5.25 s and 5.78 s |
+| Offline backup and restore | 4.35 s and 6.31 s |
+| Minimum free bytes including backup and restore | 10,319,671,296 |
+
+The test verifies count, one active file, immediate late visibility, exact first, inserted and final events on both opens, replay without a changed storage snapshot and identical SHA-256 of the entire restored daily file. It does not independently compare every generated payload. The three-point batch spans the first and last groups. Its multi-second delay warrants investigation before assuming fast scattered retries. The single-row lookup and multi-point retry exercise different operations. All timings include local process protocol work. Synthetic high-entropy text is unsuitable for numeric storage sizing.

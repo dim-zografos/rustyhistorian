@@ -199,3 +199,54 @@ test('only the uninterrupted hour on the half-hour package and workload qualifie
   assert.equal(check.settledBytes,3559575);
   assert.equal(check.settledWitnessBytes,104);
 });
+
+const rc2 = name => JSON.parse(readFileSync(new URL(
+  '../evidence/windows-rc2-' + name + '-2026-12-30.json', import.meta.url), 'utf8'));
+const rc2Digest = '7866b1b0c613e3aecea0e08d4913788ed9319d9f3b3ebb96b539766e5406770b';
+
+test('RC2 preserves the failed expiry measurement and the unchanged bounds', () => {
+  const [failed] = rc2('9c2b55a-half').runs;
+  const [brief] = rc2('854da53-screen-30k').runs;
+  assert.deepEqual(verifyTrial(failed, rc2('9c2b55a-half-audit'), 30000).failures, ['pendingExpiry backlog']);
+  assert.equal(brief.binarySha256, rc2Digest);
+  assert(assess(brief, 30000).failures.includes('pendingExpiry backlog'));
+  assert(assess(brief, 30000).failures.includes('unprofiled mixed window'));
+});
+
+test('both sustained RC2 captures bind the same executable, workload and independent audits', () => {
+  const [base] = rc2('9c2b55a-half').runs;
+  for (const [phase, seconds, visible, bytes] of [
+    ['half', 1800, 432874, 2598434], ['hour', 3600, 421359, 2526484]
+  ]) {
+    const name = '854da53-' + phase;
+    const [run] = rc2(name).runs;
+    assert.equal(run.binarySha256, rc2Digest);
+    assert.deepEqual(run.config, { ...base.config, seconds, backupAt: seconds / 2 });
+    assert.equal(run.windowMs, 1000 * seconds);
+    assert.equal(run.scheduledRows, 32000 * seconds);
+    assert.equal(run.uniqueDurable, 30125 * seconds);
+    assert.equal(run.duplicatesReplayed, 1875 * seconds);
+    assert.equal(run.uniqueDurable - run.uniqueDurableWithinWindow, 964);
+    assert.equal(run.guards.reserveBytes, 8 * GiB);
+    assert(run.guards.minimumFreeBytes >= run.guards.reserveBytes);
+    const audit = rc2(name + '-audit');
+    assert.equal(audit.auditRevision, run.gitRevision);
+    const check = verifyTrial(run, audit, 30000);
+    assert.deepEqual(check.failures, []);
+    assert.equal(check.recovered, 8192 + run.uniqueDurable);
+    assert.equal(check.retained, visible);
+    assert.equal(check.settledBytes, bytes);
+    assert.equal(check.settledWitnessBytes, 104);
+  }
+});
+
+test('retained text exceeded one GiB before and after the late replacement on the same RC2 build', () => {
+  const r = rc2('854da53-daily-text');
+  assert.equal(r.binarySha256, rc2Digest);
+  assert.equal(r.backend, 'native');
+  assert.equal(r.retention, 'disabled');
+  assert.equal(r.rows, r.checkpoints * r.batch * 2 + 1);
+  assert(r.bytes.minimumFree >= 8 * GiB);
+  assert(r.bytes.initial > GiB && r.bytes.replacement > GiB);
+  assert.match(r.archiveSha256, /^[0-9a-f]{64}$/);
+});

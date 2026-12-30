@@ -140,8 +140,12 @@ function completed(child) {
   return closed;
 }
 
-export async function session(binary, state, operation) {
-  const child = spawn(binary, ["run", state], { windowsHide: true, stdio: ["pipe", "pipe", "inherit"] });
+export async function session(binary, state, operation, { signal, timeoutMs = 60_000 } = {}) {
+  signal?.throwIfAborted();
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 600_000) {
+    throw new RangeError("Invalid local session deadline");
+  }
+  const child = spawn(binary, ["run", state], { windowsHide: true, signal, stdio: ["pipe", "pipe", "inherit"] });
   const closed = completed(child);
   const inputFault = new Promise((_, reject) => child.stdin.on("error", reject));
   inputFault.catch(() => {});
@@ -152,7 +156,7 @@ export async function session(binary, state, operation) {
     try {
       const line = await Promise.race([
         lines.next(), inputFault,
-        sleep(60_000, undefined, { signal: timer.signal, ref: false }).then(() => {
+        sleep(timeoutMs, undefined, { signal: timer.signal, ref: false }).then(() => {
           throw new Error("Local engine deadline");
         }),
       ]);
