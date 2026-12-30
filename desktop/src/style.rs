@@ -6,7 +6,8 @@ use eframe::egui::{self, *};
 pub const TEXT: Color32 = Color32::from_rgb(240, 239, 243);
 pub const DIM: Color32 = Color32::from_rgb(181, 179, 187);
 pub const LINE: Color32 = Color32::from_rgba_premultiplied(26, 26, 26, 26);
-pub const ACCENT: Color32 = Color32::from_rgb(221, 164, 244);
+pub const LOGO_ORANGE: Color32 = Color32::from_rgb(255, 96, 46);
+pub const CONTROL_ACCENT: Color32 = Color32::from_rgb(221, 164, 244);
 pub const GOOD: Color32 = Color32::from_rgb(119, 220, 174);
 pub const ERROR: Color32 = Color32::from_rgb(255, 154, 144);
 pub const GOLD: Color32 = Color32::from_rgb(244, 194, 111);
@@ -29,7 +30,7 @@ pub fn theme(ctx: &Context) {
         s.visuals.widgets.active.bg_fill = Color32::from_gray(74);
         s.visuals.widgets.noninteractive.bg_stroke = Stroke::new(1., LINE);
         s.visuals.selection.bg_fill = Color32::from_rgb(83, 61, 97);
-        s.visuals.selection.stroke = Stroke::new(1., ACCENT);
+        s.visuals.selection.stroke = Stroke::new(1., CONTROL_ACCENT);
         for (style, sz) in [
             (TextStyle::Small, 12.),
             (TextStyle::Body, 14.),
@@ -305,7 +306,7 @@ pub fn glyph(ui: &mut Ui, i: Icon, c: Color32) {
 pub fn highlight(ui: &mut Ui, title: &str) -> bool {
     ui.add(
         egui::Button::new(RichText::new(title).color(Color32::from_gray(22)))
-            .fill(ACCENT)
+            .fill(CONTROL_ACCENT)
             .stroke(Stroke::NONE)
             .corner_radius(5),
     )

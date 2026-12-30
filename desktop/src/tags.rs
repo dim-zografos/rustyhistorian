@@ -190,7 +190,7 @@ impl Tags {
 
     pub fn sources(&mut self, ui: &mut Ui, data: &Value) -> Option<String> {
         ui.horizontal(|ui| {
-            glyph(ui, Icon::Source, ACCENT);
+            glyph(ui, Icon::Source, LOGO_ORANGE);
             ui.strong("Data sources");
             ui.separator();
             ui.colored_label(DIM, "From matching active tags");
@@ -218,7 +218,7 @@ impl Tags {
                     (&names.len().to_string(), 0.16),
                     (&names.join(", "), 0.32),
                 ],
-                (Icon::Source, ACCENT),
+                (Icon::Source, LOGO_ORANGE),
                 false,
             )
             .on_hover_text(format!("Open associated tags\n{}", names.join(", ")))
@@ -341,7 +341,7 @@ impl Tags {
             let pic = match kind.as_str() {
                 "boolean" => (Icon::Check, GOOD),
                 "text" => (Icon::File, BLUE),
-                "unsigned" | "signed" => (Icon::Grid, ACCENT),
+                "unsigned" | "signed" => (Icon::Grid, LOGO_ORANGE),
                 _ => (Icon::Tags, GOLD),
             };
             let r = table_row(

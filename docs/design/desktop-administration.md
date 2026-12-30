@@ -32,7 +32,7 @@ Show only actions authorized for the current identity. Use the first authorized 
 
 ## Window structure
 
-Use a compact charcoal workspace with a slightly translucent title bar and navigation, a denser data surface, lavender outlines and opaque labels. Keep native controls and original RustyHistorian artwork. The [Windows gallery](../../desktop/README.md) shows the implementation.
+Use a compact charcoal workspace with a slightly translucent title bar and navigation, a denser data surface and opaque labels. Use the orange from the [product mark](../../assets/brand/mark.svg) (`#FF602E`) for navigation, profile and section icons. Keep the existing selection, action and status colors. Keep native controls and original RustyHistorian artwork. The [Windows gallery](../../desktop/README.md) shows the implementation.
 
 - **Top bar** — a single draggable title bar identifies RustyHistorian Administration. Keep section navigation in the sidebar. Offer search only in Tags and Data sources, refresh on snapshot views, and profile actions under the active role. The empty area and the wordmark support dragging and double-click to maximize or restore. Switching profiles is available after the current action completes. It clears the previous session's data, edits and drafts. Closing the window never changes the service.
 - **Left navigation** — short labels and small distinct icons. Hide unavailable destinations. Merge Storage and Retention. Avoid tabs or file-management controls without a historian task.

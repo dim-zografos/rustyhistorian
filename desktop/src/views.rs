@@ -38,7 +38,7 @@ fn bytes(v: &Value) -> String {
 
 fn heading(ui: &mut Ui, i: Icon, title: &str, detail: &str) {
     ui.horizontal_wrapped(|ui| {
-        glyph(ui, i, ACCENT);
+        glyph(ui, i, LOGO_ORANGE);
         ui.strong(title);
         ui.separator();
         ui.colored_label(DIM, detail);
@@ -58,7 +58,7 @@ fn item(ui: &mut Ui, icon_kind: Icon, name: &str, value: &str, description: &str
         ui.painter(),
         origin + vec2(16., 0.),
         icon_kind,
-        if color == TEXT { ACCENT } else { color },
+        if color == TEXT { LOGO_ORANGE } else { color },
     );
     label(ui.painter(), origin + vec2(36., 0.), name, TEXT, 14.);
     label(
@@ -253,7 +253,7 @@ pub fn storage(
         panel(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 9.;
             ui.horizontal(|ui| {
-                glyph(ui, Icon::Recent, ACCENT);
+                glyph(ui, Icon::Recent, LOGO_ORANGE);
                 ui.strong("Global retention");
                 ui.colored_label(GOOD, format!("Active · {}", active(data)));
             });
@@ -514,7 +514,7 @@ fn sample_table(ui: &mut Ui, data: &Value, version: &str) {
         return;
     };
     ui.horizontal(|ui| {
-        glyph(ui, Icon::Recent, ACCENT);
+        glyph(ui, Icon::Recent, LOGO_ORANGE);
         ui.strong(version.to_uppercase());
         ui.separator();
         ui.colored_label(DIM, format!("{} samples", items.len()));

@@ -136,7 +136,11 @@ fn entry(ui: &mut Ui, page: Page, selected: bool) -> bool {
         ui.painter(),
         origin + vec2(17., 0.),
         page.icon(),
-        if page == Page::Settings { DIM } else { ACCENT },
+        if page == Page::Settings {
+            DIM
+        } else {
+            LOGO_ORANGE
+        },
     );
     label(
         ui.painter(),
@@ -217,10 +221,7 @@ impl Console {
 
         let p = ui.painter();
         let mark = area.left_center() + vec2(16., 0.);
-        for (idx, color) in [TEXT, Color32::from_rgb(255, 96, 46), TEXT]
-            .into_iter()
-            .enumerate()
-        {
+        for (idx, color) in [TEXT, LOGO_ORANGE, TEXT].into_iter().enumerate() {
             let points = (0..=32)
                 .map(|i| {
                     let t = i as f32 / 32.;
@@ -265,7 +266,12 @@ impl Console {
                 ui.painter().rect_filled(button, 7, LINE);
             }
             let start = button.left_center();
-            icon(ui.painter(), start + vec2(17., 0.), Icon::Profile, ACCENT);
+            icon(
+                ui.painter(),
+                start + vec2(17., 0.),
+                Icon::Profile,
+                LOGO_ORANGE,
+            );
             label(ui.painter(), start + vec2(35., 0.), role.title(), TEXT, 14.);
             let tip = button.right_center() - vec2(15., 0.);
             ui.painter().line(
@@ -311,7 +317,7 @@ impl Console {
             Stroke::new(
                 1.,
                 if ui.memory(|m| m.has_focus(id)) {
-                    ACCENT
+                    CONTROL_ACCENT
                 } else {
                     LINE
                 },
@@ -522,4 +528,27 @@ fn title_bar_actions_do_not_navigate_or_drag_the_window() {
     assert!(console.filter.is_empty());
     assert!(console.collapsed);
     assert_eq!(console.page, Page::Tags);
+}
+
+#[test]
+fn navigation_uses_the_orange_from_the_product_mark() {
+    let ctx = Context::default();
+    theme(&ctx);
+    let mut frame = ctx.run_ui(RawInput::default(), |ui| {
+        entry(ui, Page::Sources, false);
+    });
+    frame.textures_delta.clear();
+    let strokes: Vec<_> = frame
+        .shapes
+        .iter()
+        .filter_map(|s| match &s.shape {
+            Shape::Rect(r) if r.rect.width() == 14. && r.rect.height() == 6. => {
+                Some(r.stroke.color)
+            }
+            _ => None,
+        })
+        .collect();
+    let mark = include_str!("../../../assets/brand/mark.svg");
+    assert!(mark.contains("#FF602E"));
+    assert_eq!(strokes, [Color32::from_rgb(255, 96, 46); 2]);
 }
