@@ -2,11 +2,19 @@
 # Copyright 2026 Dimitrios Zografos
 # SPDX-License-Identifier: Apache-2.0
 
-# Fresh GitHub-hosted VM only. Install the portable payload and stock system unit.
+# Fresh GitHub-hosted VM only. The protected tag must exercise the actual DEB.
 set -euo pipefail
 [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted &&
-   ${GITHUB_REPOSITORY:-} == dim-zografos/rustyhistorian && ${GITHUB_REF:-} == refs/heads/main &&
+   ${GITHUB_REPOSITORY:-} == dim-zografos/rustyhistorian && ${GITHUB_ACTOR:-} == dim-zografos &&
+   ${GITHUB_TRIGGERING_ACTOR:-} == dim-zografos &&
    ${GITHUB_EVENT_NAME:-} == workflow_dispatch ]] || exit 2
+if [[ ${1:-} == --deb && $# == 1 ]]; then
+    [[ ${GITHUB_REF:-} == refs/tags/v1.0.0-rc.1 && ${GITHUB_REF_PROTECTED:-} == true ]] || exit 2
+    deb=bundle/rustyhistorian_1.0.0-rc.1_amd64.deb
+else
+    [[ $# == 0 && ${GITHUB_REF:-} == refs/heads/main ]] || exit 2
+    deb=
+fi
 . /etc/os-release
 [[ $ID == ubuntu && $VERSION_ID == 24.04 && $(uname -m) == x86_64 && $(cat /proc/1/comm) == systemd ]]
 echo "$PRETTY_NAME $(uname -r)"
@@ -29,9 +37,16 @@ tar -xzf bundle/rustyhistorian-1.0.0-rc.1-linux-x86_64.tar.gz -C "$lab/bin"
 for file in rustyhistorian "$unit"; do cmp "bundle/$file" "$lab/bin/$file"; done
 port=$(node tests/hosted-fixture.mjs "$lab/bin/rustyhistorian" "$lab" | tail -1)
 [[ $port =~ ^[1-9][0-9]{0,4}$ ]]
-sudo -n install -m755 "$lab/bin/rustyhistorian" "$binary"
-sudo -n install -m644 "$lab/bin/$unit" "$service"
-sudo -n sh installers/linux/postinst configure
+if [[ -n $deb ]]; then
+    sudo -n dpkg --install "$deb"
+    [[ $(dpkg-query -W -f='${Version}' rustyhistorian) == 1.0.0~rc.1-1 ]]
+    cmp "$binary" bundle/rustyhistorian
+    cmp "$service" "bundle/$unit"
+else
+    sudo -n install -m755 "$lab/bin/rustyhistorian" "$binary"
+    sudo -n install -m644 "$lab/bin/$unit" "$service"
+    sudo -n sh installers/linux/postinst configure
+fi
 [[ $(systemctl show -p FragmentPath --value "$unit" | xargs realpath) == "$(realpath "$service")" ]]
 if systemctl is-active --quiet "$unit"; then exit 4; fi
 sudo -n install -m640 -g rustyhistorian "$lab"/{server.json,server.key,server.pem,ca.pem} "$conf/"
@@ -67,11 +82,16 @@ sudo -n systemctl disable --now "$unit"
 cmp "$binary" bundle/rustyhistorian
 cmp "$service" "bundle/$unit"
 sudo -n unlink "$drop/lab.conf"
-sudo -n unlink "$service"
-sudo -n unlink "$binary"
+if [[ -n $deb ]]; then
+    sudo -n dpkg --remove rustyhistorian
+    [[ ! -e $binary && ! -e $service ]]
+else
+    sudo -n unlink "$service"
+    sudo -n unlink "$binary"
+fi
 sudo -n systemctl daemon-reload
 [[ $(systemctl show -p LoadState --value "$unit") == not-found ]]
 for path in "$state/wal/commits.rhi" "$restored/wal/commits.rhi" "$conf/server.key" "$backup/backup-installed"; do
     sudo -n test -e "$path"
 done
-echo 'Portable install, systemd, restart, backup restore and service removal verified.'
+echo 'Package install, systemd, restart, backup restore and service removal verified.'

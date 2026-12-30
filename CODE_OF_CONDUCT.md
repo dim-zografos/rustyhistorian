@@ -4,4 +4,4 @@ Discuss changes respectfully and evaluate claims through reproducible evidence. 
 
 Harassment, intimidation, discriminatory conduct, threats, disclosure of private information and pressure to run unsafe experiments are unacceptable. These expectations apply in project discussions, reviews and events.
 
-Report concerns privately to a maintainer through an established project channel. Use a different maintainer for a conflict of interest. Share only necessary information. Maintainers should protect confidentiality, hear the parties fairly and take proportionate action, including moderation or removal of access. Retaliation is prohibited. Establish and test the public moderation channel before opening community participation.
+Report concerns privately to Dimitrios Zografos at [zografdimitrios@gmail.com](mailto:zografdimitrios@gmail.com). For a conflict involving the maintainer, use GitHub’s private abuse reporting tools for activity on GitHub. Share only necessary information. Maintainers should protect confidentiality, hear the parties fairly and take proportionate action, including moderation or removal of access. Retaliation is prohibited.

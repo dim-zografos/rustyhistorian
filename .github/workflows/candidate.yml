@@ -1,4 +1,4 @@
-name: Build private candidate
+name: Verify release candidate
 on:
   workflow_dispatch:
     inputs:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   packages:
-    if: github.event_name == 'workflow_dispatch' && github.repository_owner == 'dim-zografos' && github.ref == 'refs/tags/v1.0.0-rc.1' && github.ref_protected
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'dim-zografos/rustyhistorian' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.ref == 'refs/tags/v1.0.0-rc.1' && github.ref_protected
     environment: candidate-review
     timeout-minutes: 180
     strategy:
@@ -38,7 +38,7 @@ jobs:
           node-version: '26.15.1'
           package-manager-cache: false
       - run: node scripts/verify-release-ref.mjs
-      - run: node --test tests/identity.test.mjs tests/presentation.test.mjs tests/release-assets.test.mjs
+      - run: node --test tests/identity.test.mjs tests/presentation.test.mjs tests/release-assets.test.mjs tests/hosted.test.mjs tests/release-ref.test.mjs
       - run: rustc -vV
       - name: Keep Windows crate sources inside the remapped checkout
         if: runner.os == 'Windows'
@@ -91,7 +91,7 @@ jobs:
           name: rustyhistorian-${{ github.ref_name }}-${{ matrix.platform }}-${{ github.sha }}
           if-no-files-found: error
           retention-days: 7
-      - name: Keep a separate private download set
+      - name: Keep a separate download set
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: delivery/
@@ -138,8 +138,48 @@ jobs:
       - name: Verify backup produced on the other operating system
         run: node tests/native-backup-exchange.mjs verify ${{ matrix.binary }} incoming restored
 
+  lifecycle:
+    needs: packages
+    timeout-minutes: 15
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            platform: windows
+          - os: windows-2025
+            platform: windows
+          - os: ubuntu-24.04
+            platform: linux
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+      - run: node scripts/verify-release-ref.mjs
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rustyhistorian-${{ github.ref_name }}-${{ matrix.platform }}-${{ github.sha }}
+          path: bundle
+      - name: Verify the DEB and test the installed system unit
+        if: runner.os == 'Linux'
+        run: |
+          chmod u+x bundle/rustyhistorian
+          node scripts/verify-package.mjs bundle --clean-paths
+          bash tests/hosted-linux.sh --deb
+      - name: Verify the MSI bundle and test installed SCM operation
+        if: runner.os == 'Windows'
+        run: |
+          node scripts/verify-package.mjs bundle --clean-paths
+          if ($LASTEXITCODE) { exit 1 }
+          ./tests/hosted-windows.ps1
+
   provenance:
-    needs: exchange
+    needs: [exchange, lifecycle]
     if: inputs.attest && github.ref == 'refs/tags/v1.0.0-rc.1' && github.ref_protected
     environment: candidate-attestation
     permissions:

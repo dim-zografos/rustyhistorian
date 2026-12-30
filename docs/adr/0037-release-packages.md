@@ -1,6 +1,6 @@
 # ADR 0037 · Native payloads and deliberate service provisioning
 
-**Decision.** Build unsigned private Windows x64 MSI and ZIP with Windows Installer, MakeCab, PowerShell and .NET. Build amd64 Debian and portable archives on native Ubuntu 24.04 with dpkg-deb and tar. Retain the same native binary in each platform's two formats. No package is approved for external distribution.
+**Decision.** Build unsigned private Windows x64 MSI and ZIP with Windows Installer, MakeCab, PowerShell and .NET. Build amd64 Debian and portable archives on native Ubuntu 24.04 with dpkg-deb and tar. Retain the same native binary in each platform's two formats. The original private build policy remains in effect for local builds.
 
 Windows Installer supports managed inventory and transactional file changes. The small [database generator](../../installers/windows/build-msi.ps1) uses the installed COM interface to avoid requiring or redistributing another installer engine. [ReadStream](https://learn.microsoft.com/en-us/windows/win32/msi/record-readstream) exposes the cabinet for a hash and extraction check. An established authoring suite would simplify validation and major upgrades at the cost of another pinned toolchain and license review. Revisit if the schema grows. ZIP alone provides no package inventory. RC.1 is MSI ProductVersion 0.99.1 and Debian 1.0.0~rc.1-1 to sort below stable 1.0.0. New candidates require new product metadata and a fresh verification cycle.
 
@@ -13,3 +13,7 @@ Neither installation may create a measurement database, change a firewall, assum
 ## Private source paths
 
 A Windows developer build included the builder's home directory in compiled diagnostics. Rust source remapping alone left paths in a native dependency. Apply source path mapping at compile time in the [release environment](../../scripts/Set-ReleasePaths.ps1) and block promotion on detected markers across [manifest members](../../scripts/verify-package.mjs). A remapped binary has a distinct digest. Keep qualification tied to the exact executable used for each run. Retain earlier packages privately and never patch the executable after linking. Clean-host rebuild, dependency review and inspection of the extracted distribution are still required.
+
+## Evaluation release
+
+The owner authorized public source and an unsigned v1.0.0-rc.1 pre-release under Apache-2.0 for the original work. Keep the [stable checklist](../release/checklist.md) separate. Require the exact protected tag on a reviewed main revision, owner dispatch, clean native builds, the approved DEB contact, verification of all package contents, installed checks and backup exchange on ephemeral runners. Only the ten reviewed delivery files may be attached. Compare remote digests before opening the draft. The workflow has no publication permission. Never repoint a released tag. A new build requiring a source fix needs a new revision and release identity.

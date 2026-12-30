@@ -1,6 +1,6 @@
 # Qualification status
 
-30 December 2026 · RustyHistorian 1.0.0-rc.1 · Private evaluation · **Stable release on hold**
+30 December 2026 · RustyHistorian 1.0.0-rc.1 · Pre-tag rehearsal · **Stable release on hold**
 
 The [native build and test workflow](https://github.com/dim-zografos/rustyhistorian/actions/runs/52618242778) and [installed service rehearsal](https://github.com/dim-zografos/rustyhistorian/actions/runs/52618264963) passed at [983b3fa](https://github.com/dim-zografos/rustyhistorian/commit/983b3fa54c5b7ac283179cff8e1487b7634bc1d6). GitHub-hosted VMs used fresh synthetic data and separate client certificates. The Windows 11 job was skipped. No production service, customer store, machine reboot or physical device failure was involved.
 
@@ -13,7 +13,7 @@ The [native build and test workflow](https://github.com/dim-zografos/rustyhistor
 
 The installed clients checked mTLS roles, console responses, tag metadata, values, timestamps, quality, ORIGINAL and LATEST comparison, commit positions and identical retries. Restarts were orderly. The engineering workflow separately restored synthetic backups in both directions between Windows Server 2022 and Ubuntu 24.04 using test builds. This included archived and live observations, corrections, retention and the witness. Repeat the exchange with the final distribution executables. These tests do not establish power-loss safety, installed browser authentication or long-term capacity.
 
-## Unsigned private artifacts
+## Rehearsal artifacts only
 
 Rust 1.101.0, x86-64. The workflow verified 21 manifest entries per platform. The SBOM lists 262 Windows and 263 Linux Cargo dependencies. Private installation results apply only to the hashes below.
 
@@ -25,10 +25,10 @@ Rust 1.101.0, x86-64. The workflow verified 21 manifest entries per platform. Th
 | Linux tar.gz | `2056235aecf1c81d0c959c78d1b7dfb772b076c2a5f74b7bf280031f29aaf406` |
 | Linux executable | `d735cda66dcb481c414b646e2c1ba1242921f32d11bb11d1fd981182f9da3ed0` |
 
-The first two Windows assemblies failed the embedded build-path check before distribution. Changing the runner image alone did not resolve it. Keeping Windows Cargo sources under the remapped checkout passed the same strict check. No path exception was added. The Ubuntu portable tests passed on all three runs. The ordinary DEB builder still requires an approved public Maintainer address.
+The first two Windows assemblies failed the embedded build-path check before distribution. Changing the runner image alone did not resolve it. Keeping Windows Cargo sources under the remapped checkout passed the same strict check. No path exception was added. The Ubuntu portable tests passed on all three runs. This run preceded approval of the DEB Maintainer address.
 
 [Read the complete benchmark report](../../benchmarks/release-candidate.md#branded-windows-foreground-qualification). Both windows passed the independent audits. The first hourly audit stopped at a storage guard after the timed window. The repeat reconciled the same preserved trace against the backup and recovered store, including the compacted copy. No new timed run was performed.
 
 ## Promotion decision
 
-Keep this candidate private. The [measured Windows workload](../../benchmarks/release-candidate.md#branded-windows-foreground-qualification) uses a separate executable. Its results cannot be transferred to the hosted builds. Verify final delivery bytes and the remaining [release gates](checklist.md), including security, rights, redistribution, signing and incident reporting. See the [installation protocol](../../tests/installed-candidate.md) and [release draft](draft.md).
+The owner authorized an unsigned evaluation release after the tagged package, exchange and installation checks. See the [tagged release](https://github.com/dim-zografos/rustyhistorian/releases/tag/v1.0.0-rc.1) for the corresponding run and hashes. The figures above identify the earlier rehearsal only. The [measured Windows workload](../../benchmarks/release-candidate.md#branded-windows-foreground-qualification) uses a separate executable. Its results cannot be transferred to the hosted builds. Verify final delivery bytes and the remaining [release gates](checklist.md), including security, rights, redistribution, signing and incident reporting. See the [installation protocol](../../tests/installed-candidate.md) and [release notes](draft.md).

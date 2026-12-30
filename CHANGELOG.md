@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0-rc.1 (local candidate)
+## 1.0.0-rc.1 (unsigned pre-release)
 
 - Credit Dimitrios Zografos, include Apache-2.0 and NOTICE, and add offline About information to both console views. Earlier private assemblies of this candidate have different hashes. Use a fresh lab for this build.
 

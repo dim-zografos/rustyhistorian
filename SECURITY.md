@@ -1,10 +1,10 @@
 # Security and support
 
-This is an unsigned internal candidate. No production version or guaranteed support window exists. Before a stable release, publish supported branches, platform and patch windows, a monitored disclosure route and a security owner. Plan fixes on the current stable line first. Do not rely on preview backports.
+This is an unsigned release candidate. No production version or guaranteed support window exists. Before a stable release, publish supported branches, platform and patch windows, a monitored disclosure route and a security owner. Plan fixes on the current stable line first. Do not rely on preview backports.
 
 ## Report privately
 
-Do not open a public issue or attach industrial data, credentials, full configurations, backup images or unredacted logs. Use the repository's private vulnerability reporting channel once the owner has enabled and tested it. Until then use an existing authenticated private maintainer channel. If none is available, request a private contact without disclosing details. There is currently no public inbox or promised response time.
+Do not open a public issue or attach industrial data, credentials, full configurations, backup images or unredacted logs. Use [GitHub private vulnerability reporting](https://github.com/dim-zografos/rustyhistorian/security/advisories/new) when available, or email Dimitrios Zografos at [zografdimitrios@gmail.com](mailto:zografdimitrios@gmail.com). Include “RustyHistorian security” in the subject. No response deadline is guaranteed.
 
 Provide the affected version, platform, impact and minimum synthetic reproduction. Maintainers should acknowledge privately, assess affected releases, isolate data exposure, coordinate fixes and regression tests, verify affected artifacts and agree on disclosure timing. Treat a leaked key as compromised. Replace affected credentials, remove old permissions, review access, invalidate affected releases and obtain explicit authority before any history remediation.
 

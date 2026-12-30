@@ -22,3 +22,18 @@ test('the installed fixture refuses ordinary host sessions before it creates any
     env:{...process.env,GITHUB_ACTIONS:'',RUNNER_ENVIRONMENT:''},stdio:'pipe',windowsHide:true
   }),error=>error.stderr.toString().includes('Requires an isolated hosted runner'));
 });
+
+test('the protected tag must exercise the same-run MSI and DEB before optional attestation',()=>{
+  const workflow=readFileSync('.github/workflows/candidate.yml','utf8');
+  assert.match(workflow,/github\.actor == github\.repository_owner && github\.triggering_actor == github\.repository_owner/);
+  const lifecycle=workflow.split('  lifecycle:\n')[1]?.split('  provenance:\n')[0];
+  assert(lifecycle);
+  assert.match(lifecycle,/needs: packages/);
+  assert.match(lifecycle,/name: rustyhistorian-\$\{\{ github.ref_name \}\}-\$\{\{ matrix.platform \}\}-\$\{\{ github.sha \}\}/);
+  assert.match(lifecycle,/node scripts\/verify-release-ref.mjs/);
+  assert.match(lifecycle,/bash tests\/hosted-linux.sh --deb/);
+  assert.match(lifecycle,/\.\/tests\/hosted-windows.ps1/);
+  assert.doesNotMatch(lifecycle,/self-hosted|secrets\.|: write\b|--portable-only/);
+  for(const os of ['windows-2022','windows-2025','ubuntu-24.04']) assert(lifecycle.includes(os));
+  assert.match(workflow,/provenance:\s+needs: \[exchange, lifecycle\]/);
+});

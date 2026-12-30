@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import {createHash} from 'node:crypto';
 import { basename, dirname, join } from 'node:path';
+import { distributionFor } from './verify-release-ref.mjs';
 import assert from 'node:assert/strict';
 
 const [out, ...rest] = process.argv.slice(2);
@@ -93,7 +94,7 @@ write('build.json',JSON.stringify({version:root.version,host,compiler:exec('rust
   executableSha256:createHash('sha256').update(readFileSync(executable)).digest('hex'),
   packagingHead,buildRevision,
   lockSha256:createHash('sha256').update(readFileSync('Cargo.lock')).digest('hex'),
-  signed:false,distribution:'private',scope:'Packaging checkout. Does not attest the origin of an externally supplied binary.'},null,2)+'\n');
+  signed:false,distribution:distributionFor(process.env,packagingHead),scope:'Packaging checkout. Does not attest the origin of an externally supplied binary.'},null,2)+'\n');
 for(const file of ['build.json','sbom.cdx.json','openapi.json','original.json','query.json','server.example.json']) {
   JSON.parse(readFileSync(join(out,file),'utf8'));
 }

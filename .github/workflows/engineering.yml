@@ -53,6 +53,7 @@ jobs:
       - run: node --test tests/*.test.mjs benchmarks/harness/*.test.mjs
       - run: |
           bash -n installers/linux/package.sh
+          bash -n tests/hosted-linux.sh
           for script in installers/linux/post* installers/linux/prerm; do sh -n "$script"; done
 
   dependency-policy:
@@ -189,7 +190,7 @@ jobs:
 
   windows-11:
     name: Native checks (Windows 11 x64)
-    if: github.event_name == 'workflow_dispatch' && inputs.windows11 && github.ref == 'refs/heads/main' && github.ref_protected && github.repository_owner == 'dim-zografos'
+    if: github.event_name == 'workflow_dispatch' && inputs.windows11 && github.event.repository.private && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.ref == 'refs/heads/main' && github.ref_protected && github.repository_owner == 'dim-zografos'
     environment: native-windows-lab
     runs-on: [self-hosted, Windows, X64, historian-win11]
     timeout-minutes: 45

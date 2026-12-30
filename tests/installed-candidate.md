@@ -1,5 +1,9 @@
 # Installed release qualification protocol
 
+## Protected release tag
+
+On a manual owner dispatch of the [candidate workflow](../.github/workflows/candidate.yml), three new hosted VMs verify the same-run bundle before installation. Windows Server 2022 and 2025 use the same MSI. Ubuntu 24.04 installs the DEB with dpkg, verifies the package version, executable and systemd unit against the portable payload, and removes it with dpkg after restore. Both scripts check that state and backups survive removal. Missing tag protection, a different actor or an unexpected host stops the test. The backup exchange runs separately.
+
 ## Hosted service rehearsal
 
 The owner can dispatch the [hosted workflow](../.github/workflows/installed.yml) on private main for authorized disposable GitHub-hosted machines. It builds unsigned release-mode executables, checks the quick start and validates the package contents. Each native job downloads only a matching same-run assembly. No lab keys, service databases or backups are uploaded.

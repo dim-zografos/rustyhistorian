@@ -12,4 +12,4 @@ Use your preferred public name and a suitable commit address. Credit co-authors 
 4. Format, lint, test and verify documentation. State which native targets ran and which did not. Use reproducible, redacted measurements with an independent recovery check.
 5. Provide rationale and risks, targeted tests and upgrade or rollback notes. Declare authorship, licenses and asset provenance. Never include third-party implementation code without documented rights, private keys, internal installation details, customer exports, raw labs or unapproved binaries.
 
-Use the issue templates for non-sensitive reports when public collaboration opens. Maintainers review behavior, security, durability, licensing and release evidence before merging.
+Use the issue templates for non-sensitive reports. Maintainers review behavior, security, durability, licensing and release evidence before merging.

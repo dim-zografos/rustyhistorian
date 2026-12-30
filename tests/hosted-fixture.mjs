@@ -11,7 +11,10 @@ import { command, provisionTls, session } from '../benchmarks/sustained-lab.mjs'
 
 const env=process.env;
 assert(env.GITHUB_ACTIONS==='true' && env.RUNNER_ENVIRONMENT==='github-hosted' &&
-  env.GITHUB_REPOSITORY==='dim-zografos/rustyhistorian' && env.GITHUB_REF==='refs/heads/main' &&
+  env.GITHUB_REPOSITORY==='dim-zografos/rustyhistorian' && env.GITHUB_ACTOR==='dim-zografos' &&
+  env.GITHUB_TRIGGERING_ACTOR===env.GITHUB_ACTOR &&
+  (env.GITHUB_REF==='refs/heads/main' ||
+    (env.GITHUB_REF==='refs/tags/v1.0.0-rc.1' && env.GITHUB_REF_PROTECTED==='true')) &&
   env.GITHUB_EVENT_NAME==='workflow_dispatch', 'Requires an isolated hosted runner');
 const [file,lab,...extra]=process.argv.slice(2);
 assert(file && lab && !extra.length);

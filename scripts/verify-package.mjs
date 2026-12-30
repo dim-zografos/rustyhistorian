@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Check a fresh native bundle offline without invoking installation or trusting filenames in its manifest.
+import { distributionFor } from './verify-release-ref.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync,readdirSync,lstatSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -57,7 +58,7 @@ const project=JSON.parse(bytes('openapi.json')).info;
 assert.equal(project.license.identifier,'Apache-2.0');
 assert.equal(project.contact.name,'Dimitrios Zografos');
 assert.equal(metadata.signed,false);
-assert.equal(metadata.distribution,'private');
+assert.equal(metadata.distribution,distributionFor(process.env,metadata.packagingHead));
 assert.equal(metadata.executableSha256,createHash('sha256').update(bytes(binary)).digest('hex'));
 assert.deepEqual(bytes('openapi.json'),readFileSync('docs/openapi.json'));
 for (const file of ['server.example.json','original.json','query.json','Read-History.ps1','read.py','read.mjs']) {

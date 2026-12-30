@@ -4,6 +4,6 @@ Architecture: amd64
 Section: database
 Priority: optional
 Depends: adduser, libc6 (>= 2.39), libgcc-s1, systemd
-Description: Standalone industrial historian (unsigned private release candidate)
+Description: Standalone industrial historian (unsigned release candidate)
  Native service and embedded administration console for industrial time series.
  Administrator provisioning is required before the service can be enabled.

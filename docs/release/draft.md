@@ -1,6 +1,6 @@
 # RustyHistorian 1.0.0-rc.1
 
-**Draft prerelease for isolated evaluation.** Created by Dimitrios Zografos. First-party license Apache-2.0. No public binaries, signed release or production support are available yet.
+**Unsigned pre-release for isolated evaluation.** Created by Dimitrios Zografos. First-party license Apache-2.0. Use synthetic data. Production qualification is incomplete.
 
 ## Highlights
 
@@ -11,13 +11,13 @@
 
 ## Installation and status
 
-Use the [quick start](../../README.md#quick-start) for a disposable source example. For an approved test package follow the [Windows instructions](INSTALL.md#windows) or [Ubuntu instructions](INSTALL.md#ubuntu). Provision service identities and credentials separately. Windows requires the supported x64 Visual C++ runtime. A browser can be closed while the historian runs.
+Use the [quick start](../../README.md#quick-start) for a disposable source example. For a release package follow the [Windows instructions](INSTALL.md#windows) or [Ubuntu instructions](INSTALL.md#ubuntu). Provision service identities and credentials separately. Windows requires the supported x64 Visual C++ runtime. A browser can be closed while the historian runs.
 
-Windows 11 x64 foreground tests passed. Windows Server 2022 and 2025 passed the installed MSI and SCM rehearsal. Ubuntu 24.04.5 passed the portable package and systemd rehearsal. Synthetic backup exchange passed in both directions on CI development builds. The [qualification report](qualification.md) tracks Windows 11 service installation, DEB, boot, upgrade, rollback, security and physical failure checks.
+Windows 11 x64 foreground tests passed. Windows Server 2022 and 2025 passed the installed MSI and SCM rehearsal. Ubuntu 24.04.5 passed the portable package and systemd rehearsal. Synthetic backup exchange passed in both directions on CI development builds. The [qualification report](qualification.md) covers the earlier rehearsal. See the GitHub release for tagged MSI and DEB checks. Remaining work includes Windows 11 service installation, boot, upgrade, rollback, security and physical failure checks.
 
 ## Download inventory
 
-These are the intended names for an approved review set. No public release URL exists. The hosted rehearsal generated the Windows packages and the Linux tarball, with separate internal manifests, SBOMs and build metadata. The Ubuntu DEB and final download sets remain pending.
+The [GitHub release](https://github.com/dim-zografos/rustyhistorian/releases/tag/v1.0.0-rc.1) groups five downloads per target. The two source archives GitHub generates automatically contain no compiled packages.
 
 | Contents | Windows x64 | Ubuntu x64 |
 |---|---|---|
@@ -27,7 +27,7 @@ These are the intended names for an approved review set. No public release URL e
 | CycloneDX SBOM | `rustyhistorian-1.0.0-rc.1-windows-x86_64-sbom.cdx.json` | `rustyhistorian-1.0.0-rc.1-linux-x86_64-sbom.cdx.json` |
 | Build metadata | `rustyhistorian-1.0.0-rc.1-windows-x86_64-build.json` | `rustyhistorian-1.0.0-rc.1-linux-x86_64-build.json` |
 
-Both Windows archives contain the same executable. This local review set is **unsigned**. No GitHub attestation has been issued. Keep Windows security protections enabled. Obtain the checksum list from a separately trusted channel and compare before installation. Verify the selected file on Windows with PowerShell.
+Both Windows archives contain the same executable. The release is **unsigned**. No GitHub attestation has been issued. Keep Windows security protections enabled. Obtain the checksum list from a separately trusted channel and compare before installation. Verify the selected file on Windows with PowerShell.
 
 ```powershell
 Get-FileHash -Algorithm SHA256 .\rustyhistorian-1.0.0-rc.1-windows-x86_64.msi

@@ -5,7 +5,10 @@
 
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
-    $env:GITHUB_REPOSITORY -cne 'dim-zografos/rustyhistorian' -or $env:GITHUB_REF -ne 'refs/heads/main' -or
+    $env:GITHUB_REPOSITORY -cne 'dim-zografos/rustyhistorian' -or $env:GITHUB_ACTOR -cne 'dim-zografos' -or
+    $env:GITHUB_TRIGGERING_ACTOR -cne $env:GITHUB_ACTOR -or
+    ($env:GITHUB_REF -cne 'refs/heads/main' -and
+      ($env:GITHUB_REF -cne 'refs/tags/v1.0.0-rc.1' -or $env:GITHUB_REF_PROTECTED -cne 'true')) -or
     $env:GITHUB_EVENT_NAME -ne 'workflow_dispatch') {throw 'Requires an isolated hosted runner'}
 $os = Get-CimInstance Win32_OperatingSystem
 if ($os.Caption -notmatch 'Windows Server (2022|2025)') {throw 'Unexpected Windows target'}

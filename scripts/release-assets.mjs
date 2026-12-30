@@ -34,5 +34,5 @@ if (import.meta.main) {
     return hash+'  '+name;
   });
   writeFileSync(join(output,checksums),entries.join('\n')+'\n',{flag:'wx'});
-  console.log('Prepared',entries.length,'private review assets and',checksums);
+  console.log('Prepared',entries.length,'review assets and',checksums);
 }

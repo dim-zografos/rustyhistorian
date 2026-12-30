@@ -15,7 +15,7 @@ Use it to investigate a pressure excursion, reconcile a disconnected collector o
 
 [Quick start](#quick-start) · [Installation](#installation-and-downloads) · [Documentation](docs/README.md) · [API](docs/openapi.json) · [Release status](docs/release/qualification.md)
 
-> **Engineering candidate.** Use isolated test systems. Windows 11 installation, physical durability and upgrade qualification remain open. There is no stable public download yet.
+> **Unsigned pre-release.** Evaluate on isolated systems with synthetic data. Windows 11 service installation, physical durability and upgrade qualification remain open. Keep live plant data on a qualified system.
 
 ## Quick start
 
@@ -42,13 +42,13 @@ Both images use the candidate's actual embedded console and synthetic responses 
 
 ## Installation and downloads
 
-Official binaries are planned for GitHub Releases. Until a release is approved, use a local build or a verified candidate supplied for evaluation. Compare package hashes with a trusted SHA256SUMS before extracting or installing. The Windows candidate is unsigned.
+Download the [v1.0.0-rc.1 packages, checksums and SBOMs](https://github.com/dim-zografos/rustyhistorian/releases/tag/v1.0.0-rc.1) from GitHub Releases. Follow the [verification instructions](docs/release/draft.md#download-inventory) before installation. Windows binaries have no Authenticode signature.
 
 | Native x86-64 target | Install | Verification so far |
 |---|---|---|
 | Windows 11 | [MSI or portable ZIP](docs/release/INSTALL.md#windows) | Foreground runtime and extracted payloads verified. Installed SCM checks pending. |
 | Windows Server 2022 and 2025 | [Windows service](docs/release/INSTALL.md#windows) | MSI, SCM restart, restore and uninstall tested on hosted VMs. |
-| Ubuntu 24.04 LTS | [DEB or portable tarball](docs/release/INSTALL.md#ubuntu) | Portable bundle and systemd tested on a hosted VM. DEB pending. |
+| Ubuntu 24.04 LTS | [DEB or portable tarball](docs/release/INSTALL.md#ubuntu) | Portable bundle and systemd tested on a hosted VM. See the release notes for the DEB run. |
 
 Provision a protected store, server certificate and role-specific client identities before enabling startup. An MSI installs the files. The administrator registers the service separately. See [configuration and recovery](docs/operations.md) before upgrading an existing deployment.
 
