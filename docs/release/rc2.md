@@ -40,3 +40,15 @@ Follow the [installation and verification guide](INSTALL.md). Require a trusted 
 The [RC1 measurements](../../benchmarks/release-candidate.md) belong to earlier binaries. Do not assign their throughput, latency, service evidence or qualification status to this build. The [release checklist](checklist.md) still applies.
 
 Stop or spool writers. Keep the original binary, configuration and a verified pre-change backup. Rehearse on a fresh restore. Do not install two candidates into the same program directory. New live cursors and larger consolidated generations require the new runtime for further maintenance. Roll back using the matching earlier backup and reconcile subsequent source deliveries before resuming collection.
+
+## Foreground upgrade rehearsal
+
+On 31 December 2026 the Windows x64 check used Node 26.15.1, the extracted RC1 release executable (SHA-256 `faf6d34844cef70e162f2d427ceb7252ee85d4c96e7979158251343b72dd038b`) and the local RC2 ZIP executable above. Verify the trusted package and binary hashes first. Run the following in a fresh lab with at least 9 GiB free.
+
+```sh
+node tests/candidate-upgrade.mjs PATH_TO_RC1 PATH_TO_RC2 PRIVATE_LAB_PARENT
+```
+
+The [fixture](../../tests/candidate-upgrade.mjs) creates a disposable store and pre-change backup under the lab parent. RC2 restored the RC1 backup and reconciled original values, revisions, metadata, quality, the retention fence, float bits and a live WAL suffix. A new synthetic steam flow tag exercised the [recording example](../desktop-preview.md#choose-when-to-record) plus one filtered delivery. Three samples were stored and three filtered. The recording policy, last filtered decision, prior corrections and exact retries survived restart and a fresh RC2 backup and restore.
+
+For rollback the fixture restored the untouched pre-change backup with RC1 in a different directory. It recreated the tag and replayed the three selected originals from a separate synthetic log. It verified the resulting history on reopen. A real operator must preserve reviewed tag changes and a source record of subsequent accepted measurements, or keep writers stopped until deciding whether to roll back. RC1 cannot reconstruct RC2 filtering decisions. Never open an upgraded store with an older runtime. This exercise covers the foreground data path. MSI and DEB upgrades, service identity, permission and boot behavior require native installed tests.
