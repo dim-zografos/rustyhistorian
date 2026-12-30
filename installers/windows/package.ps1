@@ -31,4 +31,4 @@ $checksums = foreach ($file in Get-ChildItem -LiteralPath $out -File | Sort-Obje
     (Get-FileHash -LiteralPath $file.FullName).Hash.ToLowerInvariant() + '  ' + $file.Name
 }
 Set-Content -LiteralPath "$out\SHA256SUMS" -Value $checksums -Encoding ascii
-Write-Output "Unsigned local candidate. Release files at $out"
+Write-Output "Unsigned release candidate. Release files at $out"

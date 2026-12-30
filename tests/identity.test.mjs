@@ -12,6 +12,9 @@ test('the official license and project metadata agree on personal attribution',(
   assert.equal(createHash('sha256').update(text('LICENSE').replaceAll('\r\n','\n')).digest('hex'),
     'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30');
   assert.match(text('NOTICE'),/Copyright 2026 Dimitrios Zografos/);
+  const notices=text('THIRD_PARTY_NOTICES.md');
+  assert.match(notices,/original code and documentation are licensed under \[Apache-2\.0\]/);
+  assert.doesNotMatch(notices,/no approved public grant/i);
   assert.match(text('AUTHORS.md'),/Dimitrios Zografos/);
   const manifest=text('crates/rustyhistorian/Cargo.toml');
   assert.match(manifest,/authors = \["Dimitrios Zografos"\]/);
