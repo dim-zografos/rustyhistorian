@@ -25,6 +25,11 @@ const row=ref('Observation'), rows=list(row), kind={enum:Object.keys(kinds)};
 const action=(operation,p,o)=>shape({operation:{const:operation},...p},o);
 const query=(m,p,o=[])=>shape({mode:{const:m},...p,version:versions},[...o,'version']);
 const counters={type:'object',additionalProperties:true};
+const period=maximum=>nullable({...integer,minimum:1,maximum});
+const configuration={...counters,description:'A single global expiry period. All null disables automatic advancement.',
+  properties:{retention_seconds:period(9223372036),retention_months:period(3600),retention_years:period(300)}};
+const storage={...counters,properties:{available_bytes:count,recovery_reserve_bytes:count,
+  low_space:{...bool,description:'True at or below the recovery reserve. A proposed write can be refused sooner if it does not fit.'}}};
 const schemas={
   Range:shape({start_ns:decimal,end_ns:nullable(decimal)},['end_ns']),
   Position:shape({sequence:id,row:integer}),
@@ -56,8 +61,8 @@ const schemas={
     shape({observation:nullable(row)}),shape({at_ns:decimal,status,value:nullable(number),observed:nullable(row)}),
     shape({range,status,average:nullable(number),covered_ns:count,invalid_ns:count,missing_ns:count}),
     shape({range,status,eligible:integer,excluded:integer,minimum:nullable(row),maximum:nullable(row),average:nullable(number)})),
-  Status:shape({uptime_seconds:count,configuration:counters,load:counters,ingest:counters,
-    queries:counters,maintenance:counters,storage:counters}),
+  Status:shape({uptime_seconds:count,configuration,load:counters,ingest:counters,
+    queries:counters,maintenance:counters,storage}),
   Error:shape({code:text,retained_from_ns:decimal},['retained_from_ns']),
 };
 const paths={};

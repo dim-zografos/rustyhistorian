@@ -60,6 +60,7 @@ jobs:
         if: runner.os == 'Linux'
         run: node examples/quickstart.mjs ${{ matrix.binary }} openssl --clients
       - run: node tests/service-fixture-smoke.mjs ${{ matrix.binary }}
+      - run: node tests/global-retention.mjs ${{ matrix.binary }}
       - run: node tests/history-file-limit.mjs ${{ matrix.binary }}
       - run: node tests/installed-client-smoke.mjs ${{ matrix.binary }}
       - run: node tests/tls-rotation.mjs ${{ matrix.binary }}
