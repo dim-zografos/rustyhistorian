@@ -116,9 +116,66 @@ pub(crate) struct ArchivedFile {
     name: String,
     pub(crate) bytes: i64,
     digest: Vec<u8>,
+    rows: i64,
+    proof: Option<Vec<u8>>,
 }
 
 impl ArchivedFile {
+    /// A single verified group can feed the same DataFusion visibility and
+    /// ordering plan as the WAL. Never materialize a whole day in memory.
+    pub(crate) fn single_group(
+        &self,
+        kind: crate::ValueKind,
+        tag: crate::TagId,
+        range: crate::TimeRange,
+    ) -> Result<Option<RecordBatch>, Error> {
+        let Some(proof) = &self.proof else {
+            return Ok(None);
+        };
+        let path = self.directory.join(&self.name);
+        if !valid_filename(&self.name) || !fs::symlink_metadata(&path)?.is_file() {
+            return Err(Error::Integrity("invalid daily path"));
+        }
+        let end = range.end_ns.map_or(i64::MAX, |v| v - 1);
+        let Some((reader, expected)) = proof::reader(
+            &path,
+            self.bytes,
+            proof,
+            (range.start_ns, end, tag.0, tag.0),
+            true,
+        )?
+        else {
+            return Ok(None);
+        };
+        if reader.metadata().file_metadata().num_rows() != self.rows
+            || reader.schema() != &columnar::batch(kind, &[])?.schema()
+            || !(0..=maintenance::GROUP_ROWS as i64).contains(&expected)
+        {
+            return Err(Error::Integrity("invalid indexed daily metadata"));
+        }
+        let mut count = 0;
+        let mut bytes = 0;
+        let mut selected = Vec::new();
+        for batch in reader.with_batch_size(1024).build()? {
+            for row in columnar::measurements(kind, &batch?)? {
+                count += 1;
+                if row.event.tag == tag
+                    && (range.start_ns..=end).contains(&row.event.event_time.unix_nanos)
+                {
+                    bytes += row.event.payload_bytes();
+                    if bytes > crate::MAX_QUERY_PAYLOAD_BYTES {
+                        return Ok(None);
+                    }
+                    selected.push(row);
+                }
+            }
+        }
+        if count != expected {
+            return Err(Error::Integrity("daily group count differs"));
+        }
+        Ok(Some(columnar::batch(kind, &selected)?))
+    }
+
     pub(crate) fn checked_path(&self) -> Result<String, Error> {
         check_file(&self.directory, &self.name, self.bytes, &self.digest)?
             .into_os_string()

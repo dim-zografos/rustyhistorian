@@ -13,7 +13,7 @@ use crate::{Error, MAX_BATCH_ROWS, Measurement, columnar, journal, profile, rete
 
 const IDENTITY_CACHE_FILES: usize = 512;
 mod daily;
-pub(crate) use daily::{intersects, plan_consolidation};
+pub(crate) use daily::{GROUP_ROWS, intersects, plan_consolidation};
 type Bounds = (i64, i64, i64, i64);
 pub use daily::{ConsolidationPlan, PreparedConsolidation};
 const RETIRE_BATCH: usize = 32;
@@ -71,7 +71,8 @@ impl Input {
             if !valid_filename(&self.name) || !fs::symlink_metadata(&path)?.is_file() {
                 return Err(Error::Integrity("invalid daily path"));
             }
-            super::proof::reader(&path, self.bytes, &proof, bounds)?
+            super::proof::reader(&path, self.bytes, &proof, bounds, false)?
+                .ok_or(Error::Integrity("missing indexed reader"))?
         } else {
             let path = check_file(directory, &self.name, self.bytes, &self.digest)?;
             (

@@ -16,7 +16,7 @@ use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 use sha2::{Digest, Sha256};
 use std::{fs::File, path::Path};
 
-const GROUP_ROWS: usize = 8192;
+pub(crate) const GROUP_ROWS: usize = 8192;
 const GROUP_BYTES: usize = 8 << 20;
 const MAX_INPUTS: i64 = 256;
 

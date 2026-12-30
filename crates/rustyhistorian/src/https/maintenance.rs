@@ -84,6 +84,10 @@ pub(super) async fn maintain_files(
             if let Some(plan) = api.with_engine(|engine| engine.plan_consolidation())? {
                 let prepared = plan.prepare()?;
                 let report = api.with_engine(|engine| engine.publish_consolidation(prepared))?;
+                // Publishing a calendar alias for a singleton rewrites no rows.
+                if report.retired_segments == 0 {
+                    return Ok(());
+                }
                 let counters = &api.diagnostics;
                 counters.compactions.fetch_add(1, Relaxed);
                 counters

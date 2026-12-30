@@ -93,12 +93,15 @@ fn verify(file: &mut File, data: &[u8], i: usize) -> Result<(), Error> {
     Ok(())
 }
 
+type IndexedReader = (ParquetRecordBatchReaderBuilder<File>, i64);
+
 pub(super) fn reader(
     path: &Path,
     bytes: i64,
     data: &[u8],
     bounds: (i64, i64, i64, i64),
-) -> Result<(ParquetRecordBatchReaderBuilder<File>, i64), Error> {
+    one_group: bool,
+) -> Result<Option<IndexedReader>, Error> {
     let mut f = File::open(path)?;
     let footer = data.len() / ENTRY - 1;
     let size = f.metadata()?.len();
@@ -124,10 +127,13 @@ pub(super) fn reader(
             }
         }
         if super::maintenance::intersects(g, bounds) {
+            if one_group && !indices.is_empty() {
+                return Ok(None);
+            }
             verify(&mut f, data, i)?;
             rows = rows.checked_add(g.num_rows()).ok_or(INVALID)?;
             indices.push(i);
         }
     }
-    Ok((reader.with_row_groups(indices), rows))
+    Ok(Some((reader.with_row_groups(indices), rows)))
 }

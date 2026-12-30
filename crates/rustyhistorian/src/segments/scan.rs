@@ -46,7 +46,7 @@ impl Search {
         let order = if self.ascending { "ASC" } else { "DESC" };
         let op = if self.ascending { ">=" } else { "<=" };
         let sql = format!(
-            "SELECT name, file_bytes, digest, min_ns, max_ns FROM segments
+            "SELECT name, file_bytes, digest, min_ns, max_ns, row_count FROM segments
             WHERE kind=?1 AND min_tag<=?2 AND max_tag>=?2 AND max_ns>=?3 AND min_ns<=?4
             AND min_sequence<=?5 AND (min_ns,max_ns,name) {op} (?6,?7,?8)
             ORDER BY min_ns {order},max_ns {order},name {order} LIMIT ?9"
@@ -73,7 +73,16 @@ impl Search {
                 name: row.get(0)?,
                 bytes: row.get(1)?,
                 digest: row.get(2)?,
+                rows: row.get(5)?,
+                proof: None,
             });
+        }
+        // Capture at most one range index while this catalogue cut is pinned.
+        // Retirement can remove it from the writer before execution starts.
+        if let [file] = files.as_mut_slice()
+            && file.rows > crate::MAX_BATCH_ROWS as i64
+        {
+            file.proof = Some(super::proof::load(db, &file.name, &file.digest)?);
         }
         Ok((files, None))
     }

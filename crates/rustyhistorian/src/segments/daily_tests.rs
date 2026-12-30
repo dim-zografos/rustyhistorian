@@ -119,6 +119,18 @@ fn daily_point_checks_skip_unrelated_bytes_and_refuse_selected_corruption() {
     file.sync_all().unwrap();
     drop(file);
     assert!(e.ingest(batch(11000, 1)).unwrap()[0].replayed);
+    let point = |start_ns| TimeRange {
+        start_ns,
+        end_ns: Some(start_ns + 1),
+    };
+    assert_eq!(
+        e.raw(TagId(1), point(11000), 1).unwrap()[0].event,
+        batch(11000, 1).events[0]
+    );
+    assert!(matches!(
+        e.raw(TagId(1), point(1), 1),
+        Err(crate::Error::Integrity(_))
+    ));
     assert!(matches!(
         e.ingest(batch(1, 1)),
         Err(crate::Error::Integrity(
@@ -295,7 +307,7 @@ fn retained_text_file_exceeds_one_gib() {
             let mut rows = batch(next, 255);
             for row in &mut rows.events {
                 let mut bytes = vec![0u8; 16384];
-                for chunk in bytes.chunks_exact_mut(8) {
+                for chunk in bytes.as_chunks_mut::<8>().0 {
                     seed ^= seed << 13;
                     seed ^= seed >> 7;
                     seed ^= seed << 17;

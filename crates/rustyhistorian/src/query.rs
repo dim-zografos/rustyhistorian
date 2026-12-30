@@ -306,7 +306,12 @@ impl RawSnapshot {
         let schema = self.recent.schema();
         let mut frame = context.read_batch(self.recent.clone())?;
         drop(context_setup);
-        if !files.is_empty() {
+        if let [file] = files
+            && let Some(group) = file.single_group(self.kind, self.tag, self.range)?
+        {
+            control.check()?;
+            frame = frame.union(context.read_batch(group)?)?;
+        } else if !files.is_empty() {
             let paths = {
                 let _verification = profile::span("query_segment_verification");
                 let mut paths = Vec::with_capacity(files.len());
