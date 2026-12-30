@@ -5,15 +5,17 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod app;
+#[cfg(feature = "screenshots")]
+mod capture;
 mod client;
 mod settings;
+mod style;
 mod tags;
 mod views;
 
 #[cfg(test)]
 use crate::{client::Profile, settings::period};
 use client::Client;
-use std::path::Path;
 
 fn main() -> std::process::ExitCode {
     if let Err(message) = run() {
@@ -27,10 +29,20 @@ fn main() -> std::process::ExitCode {
 fn run() -> client::Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let console = match args.as_slice() {
-        [] => app::Console::new(None),
+        [] => app::Console::new(
+            client::default_profile()
+                .filter(|p| !matches!(p.try_exists(), Ok(false)))
+                .and_then(|p| p.into_os_string().into_string().ok()),
+        ),
         [flag, file] if flag == "--profile" => app::Console::new(Some(file.clone())),
-        [flag, file] if flag == "--probe" => {
-            let client = Client::open(Path::new(file))?;
+        [flag, ..] if flag == "--probe" && args.len() <= 2 => {
+            let path = args
+                .get(1)
+                .map(std::path::PathBuf::from)
+                .or_else(client::default_profile)
+                .ok_or("Missing user configuration directory.")?;
+            let clients = Client::open(&path)?;
+            let client = &clients[0];
             let result = client.probe()?;
             if client.role == client::Role::Operator {
                 settings::Draft::from_status(&result["configuration"])?;
@@ -39,13 +51,17 @@ fn run() -> client::Result<()> {
             return Ok(());
         }
         #[cfg(feature = "screenshots")]
-        [flag, file] if flag == "--capture-operator" => app::Console::capture(file)?,
-        _ => return Err("Usage: rustyhistorian-admin [--profile FILE | --probe FILE]".into()),
+        [flag, file] if flag == "--capture-operator" => app::Console::capture(file, "overview")?,
+        #[cfg(feature = "screenshots")]
+        [flag, file, view] if flag == "--capture" => app::Console::capture(file, view)?,
+        _ => return Err("Usage: rustyhistorian-admin [--profile FILE | --probe [FILE]]".into()),
     };
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
-            .with_inner_size([1136., 780.])
-            .with_min_inner_size([810., 540.])
+            .with_transparent(true)
+            .with_decorations(false)
+            .with_inner_size([1180., 730.])
+            .with_min_inner_size([934., 530.])
             .with_icon(eframe::egui::IconData::default()),
         ..Default::default()
     };
@@ -53,7 +69,7 @@ fn run() -> client::Result<()> {
         "RustyHistorian Administration",
         options,
         Box::new(move |cc| {
-            views::theme(&cc.egui_ctx);
+            style::theme(&cc.egui_ctx);
             Ok(Box::new(console))
         }),
     )

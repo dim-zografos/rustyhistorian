@@ -8,9 +8,15 @@ The desktop process owns no database handles, file locks or service credentials.
 
 The operator can prepare an explicit three-field retention draft. A host administrator controls review, activation and the service restart. No elevation, trust installation, automatic data deletion, online restore or write to the active server file. A successful backup can be restored only to a separate directory. Keep certificate profiles and keys in protected local folders.
 
+## Profile selection and navigation
+
+On launch, read the current user's trusted local profile or an explicit file override. Never discover profiles by searching the working directory. Opening a profile performs a read. No certificate is provisioned implicitly. The primary identity determines the landing page. An optional list of distinct roles supplies additional key pairs with the same port and CA. Opening a destination selects its own identity without granting or combining permissions on the server. An operator snapshot supplies service details in Settings when available. Health alone cannot establish role authorization.
+
+Changing profiles waits for the current action to finish and drops client handles, responses, drafts, filters and navigation history. The service has no lasting desktop session to disconnect. Closing a window may leave a submitted operation with an unknown outcome. Inspect the service before repeating a change.
+
 ## Technology
 
-Use the [native eframe backend](https://github.com/emilk/egui/blob/main/crates/eframe/README.md) with [egui](https://github.com/emilk/egui), OpenGL, system fonts and Linux X11 and Wayland support. This supports a shared Rust UI and a separate, headless service build. A browser shell would require a web engine. An OS-specific toolkit would split the UI. Reuse Hyper, Tokio and Rustls from the service stack. A separate Cargo workspace and lockfile keep GUI dependencies out of the service and its SBOM. The screenshot-only build flag is for synthetic visual verification.
+Use the [native eframe backend](https://github.com/emilk/egui/blob/main/crates/eframe/README.md) with [egui](https://github.com/emilk/egui), OpenGL, system fonts and Linux X11 and Wayland support. This supports a shared Rust UI and a separate, headless service build. A browser shell would require a web engine. An OS-specific toolkit would split the UI. Reuse Hyper, Tokio and Rustls from the service stack. A separate Cargo workspace and lockfile keep GUI dependencies out of the service and its SBOM. The window requests per-pixel alpha. Its dark surface also works when the window manager ignores transparency. The screenshot-only build flag reads the application's own rendered surface for synthetic verification. It requires a fresh output path and is excluded from distribution.
 
 ## Release gate
 

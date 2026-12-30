@@ -4,105 +4,154 @@
 use crate::{
     client::{Client, Operation, Result, Role},
     settings::Draft,
+    style::*,
     tags::Tags,
-    views::{self, ERROR, GOOD, History, INK, MUTED, ORANGE},
+    views::{self, History},
 };
-use eframe::egui::{self, Color32, RichText, Ui};
+use eframe::egui::*;
 use serde_json::Value;
 use std::{
     path::Path,
     sync::{Arc, mpsc},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
-#[derive(Default, PartialEq, Eq, Clone, Copy)]
-enum Page {
+mod navigation;
+
+#[derive(Default, Debug, PartialEq, Eq, Clone, Copy)]
+pub(crate) enum Page {
     #[default]
-    Connect,
+    Setup,
     Overview,
-    Storage,
-    Retention,
     Tags,
-    History,
+    Sources,
+    Storage,
     Backup,
+    History,
+    Settings,
 }
 
 impl Page {
     fn title(self) -> &'static str {
         match self {
-            Self::Connect => "Local connection",
+            Self::Setup => "Local profile",
             Self::Overview => "Overview",
-            Self::Storage => "Storage",
-            Self::Retention => "Retention",
-            Self::Tags => "Tag catalogue",
-            Self::History => "History",
-            Self::Backup => "Online backup",
+            Self::Tags => "Tags",
+            Self::Sources => "Data sources",
+            Self::Storage => "Storage & retention",
+            Self::History => "Sample inspection",
+            Self::Backup => "Backups",
+            Self::Settings => "Settings",
         }
     }
-
-    fn pages(role: Role) -> &'static [Self] {
+    fn icon(self) -> Icon {
+        match self {
+            Self::Setup => Icon::Key,
+            Self::Overview => Icon::Home,
+            Self::Tags => Icon::Tags,
+            Self::Sources => Icon::Source,
+            Self::Storage => Icon::Disk,
+            Self::History => Icon::Recent,
+            Self::Backup => Icon::Backup,
+            Self::Settings => Icon::Gear,
+        }
+    }
+    fn role(self) -> Option<Role> {
+        match self {
+            Self::Setup | Self::Settings => None,
+            Self::Overview | Self::Storage => Some(Role::Operator),
+            Self::Tags | Self::Sources => Some(Role::TagAdmin),
+            Self::History => Some(Role::Reader),
+            Self::Backup => Some(Role::Backup),
+        }
+    }
+    fn home(role: Role) -> Self {
         match role {
-            Role::Operator => &[Self::Overview, Self::Storage, Self::Retention],
-            Role::TagAdmin => &[Self::Tags],
-            Role::Reader => &[Self::History],
-            Role::Backup => &[Self::Backup],
+            Role::Operator => Self::Overview,
+            Role::TagAdmin => Self::Tags,
+            Role::Reader => Self::History,
+            Role::Backup => Self::Backup,
         }
     }
 }
 
-type Reply = Result<(Arc<Client>, Value)>;
+type Identities = Arc<Vec<Client>>;
+type Reply = Result<(Identities, Value)>;
 
 #[derive(Default)]
 pub struct Console {
     profile: String,
-    client: Option<Arc<Client>>,
+    clients: Option<Identities>,
     pending: Option<mpsc::Receiver<Reply>>,
     page: Page,
+    back: Vec<Page>,
+    forward: Vec<Page>,
+    collapsed: bool,
     message: String,
     error: String,
     data: Value,
+    status: Value,
+    refreshed: Option<Instant>,
     draft: Option<Draft>,
     history: History,
     tags: Tags,
     backup: String,
+    filter: String,
     #[cfg(feature = "screenshots")]
-    capture: Option<std::path::PathBuf>,
+    capture: Option<crate::capture::Capture>,
+}
+
+fn search(term: &str) -> Operation {
+    Operation::Tags(serde_json::json!({"operation":"search","contains":term,"max_rows":256}))
+}
+
+fn initial(client: &Client) -> Result<Value> {
+    match client.role {
+        Role::TagAdmin => client.request(search("")).or_else(|e| {
+            if e == "HTTP 422 · capacity" {
+                client.probe()
+            } else {
+                Err(e)
+            }
+        }),
+        _ => client.probe(),
+    }
 }
 
 impl Console {
     pub fn new(profile: Option<String>) -> Self {
-        let auto = profile.is_some();
         let mut app = Self {
-            profile: profile.unwrap_or_else(|| "admin.json".into()),
+            profile: profile.unwrap_or_default(),
             ..Self::default()
         };
-        if auto {
+        if !app.profile.is_empty() {
             app.connect();
         }
         app
     }
 
-    #[cfg(feature = "screenshots")]
-    pub fn capture(profile: &str) -> Result<Self> {
-        let client = Arc::new(Client::open(Path::new(profile))?);
-        if client.role != Role::Operator {
-            return Err("Use a synthetic operator profile.".into());
+    fn has(&self, role: Role) -> bool {
+        self.clients
+            .as_ref()
+            .is_some_and(|all| all.iter().any(|c| c.role == role))
+    }
+    fn allowed(&self, page: Page) -> bool {
+        match page.role() {
+            Some(role) => self.has(role),
+            None => page == Page::Settings && self.clients.is_some(),
         }
-        let data = client.probe()?;
-        let draft = Some(Draft::from_status(&data["configuration"])?);
-        Ok(Self {
-            capture: Some(
-                std::env::var_os("RUSTYHISTORIAN_TEST_CAPTURE")
-                    .ok_or("Missing screenshot destination.")?
-                    .into(),
-            ),
-            client: Some(client),
-            data,
-            profile: profile.into(),
-            draft,
-            page: Page::Overview,
-            ..Self::default()
-        })
+    }
+    fn home(&self) -> Page {
+        self.clients
+            .as_ref()
+            .map_or(Page::Setup, |clients| Page::home(clients[0].role))
+    }
+    fn change_profile(&mut self, ctx: &Context) {
+        if self.pending.is_none() {
+            // TextEdit undo histories must not cross a profile boundary.
+            ctx.data_mut(|d| d.clear());
+            *self = Self::default();
+        }
     }
 
     fn work(&mut self, f: impl FnOnce() -> Reply + Send + 'static) {
@@ -121,35 +170,48 @@ impl Console {
             Err(_) => self.error = "Unable to start a request.".into(),
         }
     }
-
     fn connect(&mut self) {
         let profile = self.profile.clone();
         self.work(move || {
-            let client = Arc::new(Client::open(Path::new(&profile))?);
-            let data = client.probe()?;
-            Ok((client, data))
+            let clients = Arc::new(Client::open(Path::new(&profile))?);
+            let data = initial(&clients[0])?;
+            Ok((clients, data))
         });
     }
 
+    fn current_role(&self) -> Option<Role> {
+        if self.page == Page::Settings && self.has(Role::Operator) {
+            return Some(Role::Operator);
+        }
+        self.page
+            .role()
+            .or_else(|| self.clients.as_ref().map(|all| all[0].role))
+    }
+
     fn submit(&mut self, op: Operation) {
-        if let Some(client) = self.client.clone() {
+        if self.pending.is_some() {
+            return;
+        }
+        if let Some(clients) = self.clients.clone() {
+            let role = self.current_role().unwrap_or(clients[0].role);
             self.data = Value::Null;
             self.work(move || {
+                let client = clients
+                    .iter()
+                    .find(|c| c.role == role)
+                    .ok_or("Missing role.")?;
                 let data = client.request(op)?;
-                Ok((client, data))
+                Ok((clients, data))
             });
         }
     }
 
-    fn poll(&mut self, ctx: &egui::Context) {
+    fn poll(&mut self) {
         let Some(pending) = self.pending.as_ref() else {
             return;
         };
         let result = match pending.try_recv() {
-            Err(mpsc::TryRecvError::Empty) => {
-                ctx.request_repaint_after(Duration::from_millis(80));
-                return;
-            }
+            Err(mpsc::TryRecvError::Empty) => return,
             Err(mpsc::TryRecvError::Disconnected) => {
                 Err("Request interrupted. Verify the outcome before retrying.".into())
             }
@@ -159,25 +221,41 @@ impl Console {
         match result {
             Err(e) => {
                 self.data = Value::Null;
-                self.draft = None;
-                self.error = e;
+                if self.page.role() == Some(Role::Operator) || self.page == Page::Settings {
+                    self.status = Value::Null;
+                    self.draft = None;
+                }
+                self.refreshed = None;
+                self.error = if e == "HTTP 422 · capacity"
+                    && matches!(self.page, Page::Tags | Page::Sources)
+                {
+                    "More than 256 matches. Narrow the name search to load a complete result."
+                        .into()
+                } else {
+                    e
+                };
                 if matches!(self.page, Page::Backup | Page::Tags) {
                     self.message =
                         "Verify the outcome on the service before repeating a change.".into();
                 }
             }
-            Ok((client, value)) => {
-                if self.client.is_none() {
-                    self.page = Page::pages(client.role)[0];
+            Ok((clients, value)) => {
+                self.refreshed = Some(Instant::now());
+                if self.clients.is_none() {
+                    self.page = Page::home(clients[0].role);
                 }
-                if client.role == Role::Operator {
-                    match Draft::from_status(&value["configuration"]) {
-                        Ok(d) => self.draft = Some(d),
-                        Err(e) => {
-                            self.error = e;
-                            self.draft = None;
+                self.clients = Some(clients);
+                if value["storage"].is_object() {
+                    if self.draft.is_none()
+                        || self.status["configuration"] != value["configuration"]
+                    {
+                        self.draft = None;
+                        match Draft::from_status(&value["configuration"]) {
+                            Ok(d) => self.draft = Some(d),
+                            Err(e) => self.error = e,
                         }
                     }
+                    self.status = value.clone();
                 }
                 if value["revision"].is_string() {
                     self.tags.reset();
@@ -185,229 +263,229 @@ impl Console {
                         "Tag revision {} saved.",
                         value["revision"].as_str().unwrap_or_default()
                     );
+                } else if matches!(self.page, Page::Tags | Page::Sources) && value["tags"].is_null()
+                {
+                    self.message = "Narrow the name search to load up to 256 matches.".into();
                 }
-                self.client = Some(client);
                 self.data = value;
             }
         }
     }
 
-    fn sidebar(&mut self, ui: &mut Ui) {
-        ui.horizontal(|ui| {
-            views::mark(ui);
-            ui.label(
-                RichText::new("RustyHistorian")
-                    .size(17.)
-                    .strong()
-                    .color(Color32::WHITE),
-            );
-        });
-        let grey = Color32::from_rgb(164, 183, 199);
-        ui.add_space(24.);
-        ui.label(RichText::new("ADMINISTRATION").small().color(grey));
-        ui.add_space(4.);
-        let role = self.client.as_ref().map(|c| c.role);
-        for &page in role.map(Page::pages).unwrap_or(&[Page::Connect]) {
-            let active = self.page == page;
-            let bg = if active {
-                Color32::from_rgb(49, 62, 78)
-            } else {
-                INK
-            };
-            let text = RichText::new(page.title()).size(15.).color(if active {
-                Color32::WHITE
-            } else {
-                grey
-            });
-            let b = egui::Button::new(text)
-                .fill(bg)
-                .stroke(egui::Stroke::NONE)
-                .corner_radius(6);
-            let r = ui.add_sized([ui.available_width(), 40.], b);
-            if active {
-                ui.painter().rect_filled(
-                    egui::Rect::from_min_size(r.rect.min + egui::vec2(0., 8.), egui::vec2(3., 24.)),
-                    2,
-                    ORANGE,
-                );
-            }
-            if r.clicked() {
-                self.page = page;
-                self.message.clear();
-            }
+    fn refresh(&mut self) {
+        match self.page {
+            Page::Overview | Page::Storage => self.submit(Operation::Status),
+            Page::Tags | Page::Sources => self.submit(search(&self.filter)),
+            Page::Setup => self.connect(),
+            Page::Settings if self.has(Role::Operator) => self.submit(Operation::Status),
+            Page::Backup | Page::History | Page::Settings => self.submit(Operation::Health),
         }
-        ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
-            ui.label(
-                RichText::new("Dimitrios Zografos  ·  Apache-2.0")
-                    .small()
-                    .color(grey),
-            );
-            ui.label(
-                RichText::new(format!("v{}", env!("CARGO_PKG_VERSION")))
-                    .small()
-                    .color(grey),
-            );
-            if let Some(client) = &self.client {
-                let label = format!("127.0.0.1:{}", client.port);
-                if ui.button("Disconnect").clicked() {
-                    *self = Self {
-                        profile: std::mem::take(&mut self.profile),
-                        ..Self::default()
-                    };
-                }
-                ui.label(RichText::new(label).color(grey));
-            }
-        });
+    }
+
+    fn visit(&mut self, next: Page) {
+        if self.pending.is_some() || !self.allowed(next) || next == self.page {
+            return;
+        }
+        if self.back.len() >= 32 {
+            self.back.remove(0);
+        }
+        self.back.push(self.page);
+        self.forward.clear();
+        self.open(next);
+    }
+    fn open(&mut self, next: Page) {
+        let keep_filter = self.page == Page::Sources && next == Page::Tags;
+        self.page = next;
+        if !keep_filter {
+            self.filter.clear();
+        }
+        self.error.clear();
+        self.message.clear();
+        self.tags.reset();
+        self.data = Value::Null;
+        self.refresh();
     }
 
     fn welcome(&mut self, ui: &mut Ui) {
-        views::panel(ui, |ui| {
-            ui.strong("Connect with a local client certificate");
-            ui.label("Choose a trusted JSON profile for the service on this computer.");
-            ui.add(
-                egui::TextEdit::singleline(&mut self.profile)
-                    .desired_width(520.)
+        ui.heading("Set up local access");
+        ui.label("Use a trusted client profile for this computer. The service runs independently.");
+        ui.colored_label(DIM, if cfg!(windows) {
+            r"Open automatically next time by placing admin.json and its PEM files in %LOCALAPPDATA%\RustyHistorian."
+        }else{
+            "For automatic access use $XDG_CONFIG_HOME/rustyhistorian or ~/.config/rustyhistorian."
+        });
+        ui.add_space(6.);
+        panel(ui, |ui| {
+            ui.strong("Profile file");
+            let r = ui.add(
+                TextEdit::singleline(&mut self.profile)
+                    .desired_width(ui.available_width() - 10.)
                     .hint_text("Path to admin.json"),
             );
-            if ui.button("Connect").clicked() {
+            if highlight(ui, "Open profile")
+                || (r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)))
+            {
                 self.connect();
             }
         });
-        views::panel(ui, |ui| {
-            ui.strong("Profile example");
+        ui.collapsing("Profile format", |ui| {
             ui.monospace(include_str!("../admin.example.json").trim());
-            ui.label("Keep the three PEM files alongside the profile. Use a separate profile for each role.");
         });
     }
 
     fn content(&mut self, ui: &mut Ui) {
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(self.page.title()).size(26.).strong());
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if let Some(c) = &self.client {
-                    let role = match c.role {
-                        Role::Operator => "Operator",
-                        Role::Reader => "Reader",
-                        Role::TagAdmin => "Tag administrator",
-                        Role::Backup => "Backup",
-                    };
-                    ui.colored_label(GOOD, format!("Local HTTPS   /   {role}"));
-                    if matches!(self.page, Page::Overview | Page::Storage)
-                        && ui.button("Refresh").clicked()
-                    {
-                        self.submit(Operation::Status);
-                    }
-                } else {
-                    ui.colored_label(MUTED, "Local only");
-                }
-            });
-        });
-        ui.separator();
-        if self.pending.is_some() {
-            ui.horizontal(|ui| {
-                ui.spinner();
-                ui.label("Waiting for service…");
-            });
-        }
         if !self.error.is_empty() {
             ui.colored_label(ERROR, &self.error);
         }
         if !self.message.is_empty() {
-            ui.label(&self.message);
+            ui.colored_label(DIM, &self.message);
         }
-        ui.add_space(5.);
-        egui::ScrollArea::both()
-            .auto_shrink([false, false])
-            .show(ui, |ui| match self.page {
-                Page::Connect => self.welcome(ui),
-                Page::Overview | Page::Storage => {
-                    views::operations(ui, &self.data, self.page == Page::Storage)
-                }
-                Page::Retention => {
-                    if let Some(d) = self.draft.as_mut() {
-                        views::retention(ui, d, Path::new(&self.profile), &mut self.message);
-                    } else {
-                        ui.label("Refresh Overview to check calendar retention support.");
-                    }
-                }
-                Page::Tags => {
-                    if let Some(action) = self.tags.show(ui, &self.data) {
-                        self.submit(action);
-                    }
-                }
-                Page::History => {
-                    if let Some(action) = self.history.show(ui, &self.data) {
-                        self.submit(action);
-                    }
-                }
-                Page::Backup => views::panel(ui, |ui| {
-                    ui.strong("Capture the running historian");
-                    ui.label("Use a unique name of 1–64 lowercase letters, digits or hyphens.");
-                    ui.text_edit_singleline(&mut self.backup);
-                    if ui.button("Create backup").clicked() {
-                        self.submit(Operation::Backup(self.backup.clone()));
-                    }
-                    if let Some(name) = self.data["name"].as_str() {
-                        ui.strong(format!("Backup {name} completed"));
-                        ui.label(format!(
-                            "{} bytes copied",
-                            self.data["copied_bytes"].as_str().unwrap_or_default()
-                        ));
-                        ui.monospace(format!("rustyhistorian restore backup-{name} NEW_STATE"));
-                    }
-                }),
+        if self.pending.is_some() {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label("Contacting local service…");
             });
+            return;
+        }
+        let role = self
+            .page
+            .role()
+            .or_else(|| self.clients.as_ref().map(|all| all[0].role));
+        match self.page {
+            Page::Setup => self.welcome(ui),
+            Page::Overview => views::overview(ui, &self.status),
+            Page::Storage => views::storage(
+                ui,
+                &self.status,
+                &mut self.draft,
+                Path::new(&self.profile),
+                &mut self.message,
+            ),
+            Page::Sources => {
+                if let Some(source) = self.tags.sources(ui, &self.data) {
+                    self.visit(Page::Tags);
+                    self.tags.source = Some(source);
+                }
+            }
+            Page::Tags => {
+                if let Some(op) = self.tags.show(ui, &self.data) {
+                    self.submit(op);
+                }
+            }
+            Page::History => {
+                if let Some(op) = self.history.show(ui, &self.data) {
+                    self.submit(op);
+                }
+            }
+            Page::Settings => {
+                if let Some(all) = &self.clients
+                    && views::settings(ui, all, &self.status, role)
+                {
+                    self.change_profile(ui.ctx());
+                }
+            }
+            Page::Backup => {
+                if let Some(op) = views::backup(ui, &mut self.backup, &self.data) {
+                    self.submit(op);
+                }
+            }
+        }
+    }
+    #[cfg(feature = "screenshots")]
+    pub fn capture(file: &str, view: &str) -> Result<Self> {
+        let target = match view {
+            "overview" => Page::Overview,
+            "tags" | "properties" => Page::Tags,
+            "setup" => Page::Setup,
+            "sources" => Page::Sources,
+            "storage" => Page::Storage,
+            "backup" => Page::Backup,
+            "settings" => Page::Settings,
+            "history" => Page::History,
+            _ => return Err("Unknown screen".into()),
+        };
+        let mut app = Self::new((target != Page::Setup).then(|| file.into()));
+        let mut capture = crate::capture::Capture::new(target)?;
+        capture.edit = view == "properties";
+        app.capture = Some(capture);
+        Ok(app)
     }
 }
 
 impl eframe::App for Console {
-    fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
-        #[cfg(feature = "screenshots")]
-        if self.capture.is_some() {
-            if ui.ctx().cumulative_pass_nr() < 6 {
-                ui.ctx().request_repaint();
-            } else if let Some(path) = self.capture.take() {
-                let ctx = ui.ctx().clone();
-                ui.ctx().request_screenshot(move |pixels| {
-                    let data: Vec<_> = pixels.pixels().iter().flat_map(|p| p.to_array()).collect();
-                    assert!(
-                        data.as_chunks::<4>()
-                            .0
-                            .iter()
-                            .any(|p| p[0] > 100 && p[1] > 100 && p[2] > 100)
-                    );
-                    let output =
-                        std::fs::File::create_new(path).expect("fresh synthetic capture path");
-                    use image::ImageEncoder;
-                    image::codecs::png::PngEncoder::new(output)
-                        .write_image(
-                            &data,
-                            pixels.width() as u32,
-                            pixels.height() as u32,
-                            image::ExtendedColorType::Rgba8,
-                        )
-                        .expect("PNG screenshot");
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-                });
-                ui.ctx().request_repaint();
-            }
-        }
-        self.poll(ui.ctx());
-        let waiting = self.pending.is_some();
-        egui::Panel::left("sections")
-            .exact_size(224.)
-            .resizable(false)
-            .frame(egui::Frame::new().fill(INK).inner_margin(16))
-            .show(ui, |ui| {
-                ui.add_enabled_ui(!waiting, |ui| self.sidebar(ui));
-            });
-        egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(views::CANVAS).inner_margin(26))
-            .show(ui, |ui| {
-                ui.add_enabled_ui(!waiting, |ui| self.content(ui));
-            });
-        if self.pending.is_some() {
-            ui.ctx().request_repaint_after(Duration::from_millis(80));
-        }
+    fn clear_color(&self, _: &Visuals) -> [f32; 4] {
+        [0., 0., 0., 0.]
     }
+
+    fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
+        self.poll();
+        #[cfg(feature = "screenshots")]
+        if let Some(mut capture) = self.capture.take() {
+            if self.pending.is_none() {
+                assert!(self.error.is_empty(), "{}", self.error);
+                assert!(capture.target == Page::Setup || self.allowed(capture.target));
+                if self.page != capture.target {
+                    self.visit(capture.target);
+                } else if self.page == Page::History && self.data["original"].is_null() {
+                    let op = self.history.synthetic();
+                    self.submit(op);
+                } else {
+                    if capture.edit {
+                        self.tags.preview_editor(&self.data);
+                        capture.edit = false;
+                    }
+                    capture.frame(ui.ctx());
+                }
+            }
+            ui.ctx().request_repaint();
+            self.capture = Some(capture);
+        }
+        self.layout(ui);
+        ui.ctx().request_repaint_after(if self.pending.is_some() {
+            Duration::from_millis(80)
+        } else {
+            Duration::from_secs(1)
+        });
+    }
+}
+
+#[test]
+fn failed_refresh_forgets_service_settings() {
+    let (send, recv) = mpsc::sync_channel(1);
+    send.send(Err("offline".to_owned())).unwrap();
+    let mut app = Console {
+        pending: Some(recv),
+        status: serde_json::json!({"configuration":{"query_timeout_ms": 1000}}),
+        page: Page::Settings,
+        refreshed: Some(Instant::now()),
+        ..Console::default()
+    };
+    app.poll();
+    assert!(app.status.is_null() && app.refreshed.is_none());
+}
+
+#[test]
+fn profile_change_forgets_prior_measurements_and_drafts() {
+    let mut app = Console {
+        profile: "local.json".into(),
+        page: Page::History,
+        data: serde_json::json!({"original":[1]}),
+        status: serde_json::json!({"storage":{}}),
+        draft: Some(Draft::default()),
+        backup: "weekly".into(),
+        filter: "private".into(),
+        back: vec![Page::Storage],
+        ..Console::default()
+    };
+    let ctx = Context::default();
+    let buffer = Id::unique("editor buffer");
+    ctx.data_mut(|d| d.insert_temp(buffer, "private".to_owned()));
+    app.change_profile(&ctx);
+    assert!(ctx.data(|d| d.get_temp::<String>(buffer)).is_none());
+    assert!(app.profile.is_empty());
+    assert_eq!(app.page, Page::Setup);
+    assert!(
+        app.data.is_null() && app.status.is_null() && app.draft.is_none() && app.backup.is_empty()
+    );
+    assert!(app.filter.is_empty() && app.back.is_empty() && app.clients.is_none());
 }

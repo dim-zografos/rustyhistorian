@@ -20,6 +20,20 @@ use std::{
 };
 use tokio_rustls::TlsConnector;
 
+pub fn default_profile() -> Option<PathBuf> {
+    #[cfg(windows)]
+    let dir = std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)?
+        .join("RustyHistorian");
+    #[cfg(not(windows))]
+    let dir = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?
+        .join("rustyhistorian");
+    (dir.is_absolute() && !network_path(&dir)).then(|| dir.join("admin.json"))
+}
+
 pub type Result<T> = std::result::Result<T, String>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -33,7 +47,17 @@ pub enum Role {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Identity {
+    role: Role,
+    certificate: PathBuf,
+    key: PathBuf,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Profile {
+    #[serde(default)]
+    additional: Vec<Identity>,
     pub role: Role,
     pub port: u16,
     ca: PathBuf,
@@ -60,13 +84,23 @@ impl Profile {
     pub fn parse(bytes: &[u8]) -> Result<Self> {
         let p: Self = serde_json::from_slice(bytes)
             .map_err(|_| "Invalid local profile. Check port, role, ca, certificate and key.")?;
+        let mut roles = vec![p.role];
+        for identity in &p.additional {
+            if roles.contains(&identity.role) {
+                return Err("Use a single certificate per role.".into());
+            }
+            roles.push(identity.role);
+        }
         if p.port == 0
-            || [&p.ca, &p.certificate, &p.key].iter().any(|name| {
-                !matches!(
-                    name.components().collect::<Vec<_>>().as_slice(),
-                    [Component::Normal(_)]
-                ) || name.to_string_lossy().contains([':', '\\', '/'])
-            })
+            || [&p.ca, &p.certificate, &p.key]
+                .into_iter()
+                .chain(p.additional.iter().flat_map(|i| [&i.certificate, &i.key]))
+                .any(|name| {
+                    !matches!(
+                        name.components().collect::<Vec<_>>().as_slice(),
+                        [Component::Normal(_)]
+                    ) || name.to_string_lossy().contains([':', '\\', '/'])
+                })
         {
             return Err(
                 "Choose a nonzero port and plain file names in the profile directory.".into(),
@@ -93,9 +127,14 @@ fn certs(path: &Path) -> Result<Vec<CertificateDer<'static>>> {
     Ok(certs)
 }
 
+fn network_path(path: &Path) -> bool {
+    let path = path.to_string_lossy();
+    path.starts_with(['/', '\\']) && path[1..].starts_with(['/', '\\'])
+}
+
 impl Client {
-    pub fn open(path: &Path) -> Result<Self> {
-        if path.to_string_lossy().starts_with("\\\\") || path.to_string_lossy().starts_with("//") {
+    pub fn open(path: &Path) -> Result<Vec<Self>> {
+        if network_path(path) {
             return Err("Network profile paths are disabled.".into());
         }
         let profile = Profile::parse(&read_file(path)?)?;
@@ -104,8 +143,19 @@ impl Client {
         for cert in certs(&root.join(profile.ca))? {
             roots.add(cert).map_err(|_| "Invalid CA certificate.")?;
         }
-        let credentials = certs(&root.join(profile.certificate))?;
-        let bytes = read_file(&root.join(profile.key))?;
+        let first = Identity {
+            role: profile.role,
+            certificate: profile.certificate,
+            key: profile.key,
+        };
+        std::iter::once(first)
+            .chain(profile.additional)
+            .map(|id| Self::build(root, profile.port, roots.clone(), id))
+            .collect()
+    }
+    fn build(root: &Path, port: u16, roots: RootCertStore, id: Identity) -> Result<Self> {
+        let credentials = certs(&root.join(id.certificate))?;
+        let bytes = read_file(&root.join(id.key))?;
         let mut keys = PrivateKeyDer::pem_slice_iter(&bytes);
         let Some(Ok(key)) = keys.next() else {
             return Err("Expected one PEM private key.".into());
@@ -122,8 +172,8 @@ impl Client {
         .with_client_auth_cert(credentials, key)
         .map_err(|_| "The certificate and key cannot be paired.")?;
         Ok(Self {
-            role: profile.role,
-            port: profile.port,
+            role: id.role,
+            port,
             tls: Arc::new(tls),
         })
     }
@@ -232,6 +282,19 @@ impl Operation {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn rejects_network_paths_including_mixed_separators() {
+        for file in [
+            r"\\host\admin.json",
+            "//host/admin.json",
+            r"/\host/admin.json",
+            r"\/host/admin.json",
+        ] {
+            assert!(network_path(Path::new(file)));
+        }
+        assert!(!network_path(Path::new("local/admin.json")));
+    }
+
     #[test]
     fn credentials_must_stay_inside_the_profile_folder() {
         for file in [
