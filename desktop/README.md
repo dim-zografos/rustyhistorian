@@ -49,6 +49,8 @@ The primary role determines the first page. To use several roles from one window
 
 The service checks certificate permissions for each action. Editing a role label grants no server rights. The desktop client cannot redirect a request to another host. It does not expose a local HTTP server or load external content.
 
+In **Tags → Properties**, set **Live recording** and the optional heartbeat in milliseconds. Numeric delta modes require a numeric tag. Save the captured revision together with any metadata changes. Collectors must opt into [live recording](../docs/design/api-v2.md#live-recording). Ordinary batch writes, backfills and corrections remain lossless.
+
 The title bar shows tag search only in **Tags** and **Data sources**. Press Enter or click the magnifier to search. Clear the field with the × button to return to all matches. Narrow searches above 256 matches. Select a row and choose **Properties** or double-click it to edit. **Data sources** groups the current active tag matches by source ID. Selecting a source opens those tags. This view cannot establish collector connectivity or list sources with no matches.
 
 **Sample inspection** is a bounded table for checking a tag at one historical cut. Use **Backups** to request a capture. Verify recovery separately with the [restore procedure](../docs/design/backup-restore.md).

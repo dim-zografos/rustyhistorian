@@ -30,6 +30,18 @@ pub(crate) enum Request {
         expected_revision: i64,
         metadata: TagMetadata,
     },
+    SetRecording {
+        tag: TagId,
+        expected_revision: i64,
+        recording: rustyhistorian::RecordingPolicy,
+    },
+    Recording {
+        tag: TagId,
+        revision: Option<i64>,
+    },
+    IngestLive {
+        sample: rustyhistorian::LiveSample,
+    },
     RetireTag {
         tag: TagId,
         expected_revision: i64,
@@ -179,6 +191,12 @@ pub(crate) fn serve(
                     engine.update_tag(tag, expected_revision, metadata),
                 )?;
             }
+            Ok(Request::SetRecording{tag,expected_revision,recording})=>respond(&mut output,engine.set_recording(tag,expected_revision,recording))?,
+            Ok(Request::Recording{tag,revision})=>respond(&mut output,engine.recording(tag,revision))?,
+            Ok(Request::IngestLive{sample})=>respond(&mut output,engine.ingest_live(sample).map(|result|match result{
+                None=>serde_json::json!({"outcome":"filtered"}),
+                Some(receipt)=>serde_json::json!({"outcome":if receipt.replayed{"replayed"}else{"stored"},"receipt":receipt})
+            }))?,
             Ok(Request::RetireTag {
                 tag,
                 expected_revision,

@@ -8,6 +8,7 @@ mod app;
 #[cfg(feature = "screenshots")]
 mod capture;
 mod client;
+mod recording;
 mod settings;
 mod style;
 mod tags;

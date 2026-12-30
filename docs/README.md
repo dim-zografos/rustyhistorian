@@ -18,7 +18,7 @@ Start with the [local pressure example](../README.md#quick-start). It exercises 
 | Industrial data model | [Tags, quality and versions](operations.md#tags-and-data-quality) · [Glossary](../GLOSSARY.md) |
 | Data ingestion | [Roles, batches and corrections](design/api-v2.md#roles-and-routes) · [Original sample](../examples/original.json) |
 | Historical retrieval | [Version selection](design/api-v2.md#reading-a-version) · [Comparison and calculations](design/api-v2.md#comparing-and-calculating) · [Query limits](design/api-v2.md#bounded-history-requests) |
-| API reference | [HTTPS v2](design/api-v2.md) · [OpenAPI 3.1](openapi.json) · [Client examples](design/api-v2.md#client-examples) |
+| API reference | [HTTPS v2](design/api-v2.md) · [Live recording](design/api-v2.md#live-recording) · [OpenAPI 3.1](openapi.json) · [Client examples](design/api-v2.md#client-examples) |
 | Store & Forward | [Collector outbox](design/api-v2.md#collector-store--forward) · [Failures and retries](design/api-v2.md#failures-and-retries) |
 
 ## Operate and recover

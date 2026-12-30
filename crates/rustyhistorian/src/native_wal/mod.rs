@@ -3,6 +3,7 @@
 
 pub(crate) mod checkpoint;
 mod codec;
+mod live;
 use crate::process::{self, Key, Mask, Write};
 use crate::{RawCursor, journal, retention, tags};
 use rusqlite::Connection;
@@ -31,6 +32,7 @@ const MAX_METADATA_CACHE: usize = 4096;
 
 pub(crate) struct Tail {
     log: log::Log,
+    live_pending: bool,
     history: History,
     limits: Limits,
     epochs: HashMap<SourceId, i64>,
@@ -167,6 +169,7 @@ impl Tail {
             epochs: HashMap::new(),
             tags: HashMap::new(),
             archive_index: Default::default(),
+            live_pending: false,
         })
     }
 
@@ -249,6 +252,7 @@ impl Tail {
                 "native WAL checkpoint has no matching witness",
             ));
         }
+        live::settle(catalogue, history.sequence)?;
         Ok(Self {
             log,
             history,
@@ -256,6 +260,7 @@ impl Tail {
             epochs,
             tags: HashMap::new(),
             archive_index: Default::default(),
+            live_pending: false,
         })
     }
 
@@ -429,7 +434,7 @@ impl Tail {
         mode: Write<'_>,
     ) -> Result<Vec<Result<Vec<Receipt>, Error>>, Error> {
         let _ingest = profile::span("native_ingest");
-        self.log.check_writer()?;
+        self.check_writer()?;
         if !(1..=MAX_INGEST_GROUP_BATCHES).contains(&batches.len()) {
             return Err(Error::Invalid(
                 "ingest group must contain 1 through 4 batches",
@@ -459,6 +464,11 @@ impl Tail {
             }
             snapshot.rollback()?;
         }
+        self.commit_pending(root, pending)?;
+        Ok(results)
+    }
+
+    fn commit_pending(&mut self, root: &Path, pending: Pending) -> Result<(), Error> {
         #[cfg(test)]
         {
             crate::recovery_tests::checkpoint("before_commit");
@@ -480,7 +490,7 @@ impl Tail {
                 self.history.add(row);
             }
         }
-        Ok(results)
+        Ok(())
     }
 
     pub(crate) fn sequence(&self) -> i64 {
@@ -490,11 +500,11 @@ impl Tail {
         &self.history.rows
     }
     pub(crate) fn backup_range(&self) -> Result<(u64, u64, u64), Error> {
-        self.log.check_writer()?;
+        self.check_writer()?;
         Ok(self.log.range())
     }
     pub(crate) fn writable(&self) -> bool {
-        self.log.check_writer().is_ok()
+        self.check_writer().is_ok()
     }
     pub(crate) fn stats(&self) -> (i64, u64, u64) {
         self.log.stats()

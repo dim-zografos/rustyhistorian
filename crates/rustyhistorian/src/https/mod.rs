@@ -228,6 +228,10 @@ fn routes(state: Arc<Api>) -> Router {
             post(write).layer(DefaultBodyLimit::max(MAX_INGEST_JSON_BYTES)),
         )
         .route(
+            "/v2/ingest/live",
+            post(write_live).layer(DefaultBodyLimit::max(128 * 1024)),
+        )
+        .route(
             "/v2/history/write",
             post(edit_history).layer(DefaultBodyLimit::max(MAX_INGEST_JSON_BYTES)),
         )
@@ -519,6 +523,63 @@ fn report_background_error(operation: &str, error: Option<Error>, last: &mut Opt
         );
     }
     *last = message;
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LiveRequest {
+    source: wire::Decimal<i64>,
+    epoch: wire::Decimal<i64>,
+    number: wire::Decimal<i64>,
+    event: rustyhistorian::ingest_v2::WireEvent,
+    #[serde(default)]
+    force: bool,
+    #[serde(default)]
+    reconnected: bool,
+}
+
+async fn write_live(
+    State(api): State<Arc<Api>>,
+    Extension(principal): Extension<Arc<Principal>>,
+    request: Request,
+) -> Result<Response, ApiError> {
+    let buffer = Arc::clone(&api.ingest_buffers)
+        .try_acquire_owned()
+        .map_err(|_| operations::busy(&api.diagnostics.admission.ingest_buffers))?;
+    let Json(r) = Json::<LiveRequest>::from_request(request, &()).await?;
+    if !principal.can_write(r.source.0) {
+        return Err(ApiError::FORBIDDEN);
+    }
+    let sample = rustyhistorian::LiveSample {
+        source: rustyhistorian::SourceId(r.source.0),
+        epoch: r.epoch.0,
+        number: r.number.0,
+        event: r.event.into(),
+        force: r.force,
+        reconnected: r.reconnected,
+    };
+    let writer = operations::direct_writer(&api.direct_writer, &api.diagnostics.admission).await?;
+    api.execute(move |api| {
+        let _writer = writer;
+        let _buffer = buffer;
+        api.with_engine(|engine| {
+            let start = Instant::now();
+            let result = engine.ingest_live(sample)?;
+            let response = match result {
+                None => serde_json::json!({"outcome":"filtered"}),
+                Some(receipt) => {
+                    api.diagnostics.record_commit(1, start.elapsed());
+                    api.diagnostics
+                        .record_receipts(std::slice::from_ref(&receipt));
+                    serde_json::json!({"outcome":if receipt.replayed{"replayed"}else{"stored"},
+                        "receipt":rustyhistorian::ingest_v2::WireReceipt::from(receipt)})
+                }
+            };
+            Ok(Json(response).into_response())
+        })
+        .map_err(ApiError::from)
+    })
+    .await
 }
 
 async fn write(

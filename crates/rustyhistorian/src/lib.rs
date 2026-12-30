@@ -23,6 +23,10 @@ mod process;
 #[doc(hidden)]
 pub mod profile;
 mod query;
+mod recording;
+pub use recording::{LiveSample, RecordingPolicy, RecordingRule};
+#[cfg(test)]
+mod recording_tests;
 #[cfg(test)]
 mod recovery_tests;
 mod retention;

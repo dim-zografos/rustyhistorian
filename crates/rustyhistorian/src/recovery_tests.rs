@@ -120,6 +120,9 @@ fn worker() {
     }
     let mut engine = Engine::open(&root, Limits::default()).unwrap();
     match stage.as_deref() {
+        Ok("live_intent" | "live_published") => {
+            engine.ingest_live(live_request()).unwrap();
+        }
         Ok("archive_sync_error") => {
             assert!(matches!(engine.flush(), Err(Error::Io(_))));
             return;
@@ -1143,5 +1146,36 @@ fn bounded_witness_crash_and_io_faults_preserve_the_boundary_and_live_suffix() {
                 104
             );
         }
+    }
+}
+
+fn live_request() -> crate::LiveSample {
+    crate::LiveSample {
+        source: SOURCE,
+        epoch: 1,
+        number: 1,
+        event: batch("live", 2).events.remove(0),
+        reconnected: false,
+        force: false,
+    }
+}
+
+#[test]
+fn recording_kill_on_each_side_of_native_commit() {
+    for stage in ["live_intent", "live_published"] {
+        let root = tempfile::tempdir().unwrap();
+        seed_native(root.path());
+        interrupt_at(root.path(), stage);
+        let mut engine = Engine::open(root.path(), Limits::default()).unwrap();
+        let reply = engine.ingest_live(live_request()).unwrap().unwrap();
+        assert_eq!(reply.replayed, stage == "live_published");
+        assert_eq!(engine.raw(TAG, RANGE, 2).unwrap().len(), 2);
+        assert!(
+            engine
+                .ingest_live(live_request())
+                .unwrap()
+                .unwrap()
+                .replayed
+        );
     }
 }

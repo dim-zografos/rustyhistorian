@@ -30,13 +30,22 @@ const configuration={...counters,description:'A single global expiry period. All
   properties:{retention_seconds:period(9223372036),retention_months:period(3600),retention_years:period(300)}};
 const storage={...counters,properties:{available_bytes:count,recovery_reserve_bytes:count,
   low_space:{...bool,description:'True at or below the recovery reserve. A proposed write can be refused sooner if it does not fit.'}}};
+const milliseconds={...integer,minimum:1,maximum:4294967295};
+const recording=ref('Recording');
+const receipt=shape({event_id:text,position,received_ns:decimal,replayed:bool});
 const schemas={
+  Recording:shape({rule:alt(
+    shape({mode:{enum:['all','on_change']}}),
+    shape({mode:{const:'cyclic'},interval_ms:milliseconds}),
+    shape({mode:{const:'absolute_delta'},threshold:{...number,minimum:0}}),
+    shape({mode:{const:'percentage_delta'},percent:{...number,minimum:0,maximum:100},low:number,high:number})),
+    heartbeat_ms:milliseconds},['heartbeat_ms']),
   Range:shape({start_ns:decimal,end_ns:nullable(decimal)},['end_ns']),
   Position:shape({sequence:id,row:integer}),
   Metadata:shape({name:text,description:nullable(text),engineering_unit:nullable(text)},['description','engineering_unit']),
-  Tag:shape({definition:shape({id,source:id,kind}),revision:id,metadata,retired:bool,changed_ns:nullable(decimal)}),
+  Tag:shape({definition:shape({id,source:id,kind}),revision:id,metadata,recording,retired:bool,changed_ns:nullable(decimal)}),
   TagRequest:alt(action('search',{contains:text,max_rows:limit}),action('read',{tag,revision:nullable(id)},['revision']),
-    action('create',{tag,source:id,kind,metadata}),action('update',{tag,expected_revision:id,metadata}),
+    action('create',{tag,source:id,kind,metadata,recording},['recording']),action('update',{tag,expected_revision:id,metadata,recording},['recording']),
     action('retire',{tag,expected_revision:id})),
   Value:alt(...Object.entries(kinds).map(([type,value])=>shape({type:{const:type},value}))),
   Quality:shape({class:{enum:['good','bad','uncertain','unknown']},original:nullable(shape({
@@ -46,7 +55,7 @@ const schemas={
     precision:{...integer,minimum:0,maximum:9},offset_minutes:nullable({...integer,minimum:-1439,maximum:1439})},['offset_minutes']),
     value:nullable(ref('Value')),quality:ref('Quality')},['value']),
   Batch:shape({source:id,epoch:id,events:list(ref('Event'),{minItems:1,maxItems:4096})}),
-  Receipts:shape({receipts:list(shape({event_id:text,position,received_ns:decimal,replayed:bool}))}),
+  Receipts:shape({receipts:list(receipt)}),
   Edit:alt(action('import_original',{batch}),action('correct',{batch,expected_sequence:count,
     end_ns:nullable(decimal),reason:text},['end_ns'])),
   Observation:shape({source:id,epoch:id,event:ref('Event'),position,received_ns:decimal,metadata_revision:decimal,
@@ -82,6 +91,9 @@ function route(path,operationId,role,summary,input,output) {
 route('health','health','registered','Listener readiness',null,shape({status:{const:'ready'}}));
 route('admin/tags','tags','tag_admin','Manage tag revisions',ref('TagRequest'),alt(ref('Tag'),shape({tags:list(ref('Tag'))})));
 route('ingest','ingest','collector','Commit process originals atomically for one source',batch,ref('Receipts'));
+route('ingest/live','ingestLive','collector','Apply the tag recording rule to one ordered delivery',
+  shape({source:id,epoch:id,number:id,event:ref('Event'),force:bool,reconnected:bool},['force','reconnected']),
+  alt(shape({outcome:{const:'filtered'}}),shape({outcome:{enum:['stored','replayed']},receipt})));
 route('history/frontier','frontier','history_editor','Read the expected commit sequence',null,shape({expected_sequence:count}));
 route('history/write','edit','history_editor','Import originals or correct a point or exclusive range',ref('Edit'),ref('Receipts'));
 route('history/query','query','reader','Read authorized tags at one snapshot',ref('Query'),ref('History'));

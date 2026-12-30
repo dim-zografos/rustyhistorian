@@ -4,7 +4,7 @@
 use rusqlite::{Connection, Row, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 
-use crate::{Error, SourceId, TagDefinition, TagId, journal};
+use crate::{Error, RecordingPolicy, SourceId, TagDefinition, TagId, journal, recording};
 
 const REVISION_FIELDS: &str = "t.id, t.source_id, t.kind, r.revision, r.name, \
     r.description, r.engineering_unit, r.retired, r.changed_ns";
@@ -71,7 +71,7 @@ pub struct TagRevision {
 }
 
 pub(crate) enum TagChange {
-    Edit(TagMetadata),
+    Edit(TagMetadata, Option<RecordingPolicy>),
     Retire,
 }
 
@@ -80,6 +80,7 @@ pub(crate) fn create(
     definition: TagDefinition,
     metadata: TagMetadata,
     changed_ns: i64,
+    policy: RecordingPolicy,
 ) -> Result<TagRevision, Error> {
     if definition.id.0 <= 0 || definition.source.0 <= 0 {
         return Err(Error::Invalid("tag and source IDs must be positive"));
@@ -121,6 +122,9 @@ pub(crate) fn create(
         changed_ns: Some(changed_ns),
     };
     insert_revision(&tx, &row)?;
+    if policy != RecordingPolicy::default() {
+        recording::save(&tx, &row, policy)?;
+    }
     tx.commit()?;
     Ok(row)
 }
@@ -143,8 +147,15 @@ pub(crate) fn change(
     if prior.retired {
         return Err(Error::TagRetired(tag));
     }
-    let (metadata, retired) = match edit {
-        TagChange::Edit(metadata) => {
+    let (metadata, retired, changed_policy) = match edit {
+        TagChange::Edit(metadata, policy) => {
+            let changed = if let Some(p) = policy {
+                p.validate(prior.definition.kind)?;
+                (recording::lookup(&tx, tag, prior.revision, prior.definition.kind)?.1 != p)
+                    .then_some(p)
+            } else {
+                None
+            };
             metadata.validate()?;
             if prior.metadata.engineering_unit.is_some()
                 && prior.metadata.engineering_unit != metadata.engineering_unit
@@ -153,13 +164,13 @@ pub(crate) fn change(
                     "an established engineering unit requires a new tag to change",
                 ));
             }
-            if prior.metadata == metadata {
+            if prior.metadata == metadata && changed.is_none() {
                 return Ok(prior);
             }
             ensure_name(&tx, tag, &metadata.name)?;
-            (metadata, false)
+            (metadata, false, changed)
         }
-        TagChange::Retire => (prior.metadata, true),
+        TagChange::Retire => (prior.metadata, true, None),
     };
     let revision = prior
         .revision
@@ -181,6 +192,9 @@ pub(crate) fn change(
         (tag.0, &row.metadata.name, row.retired),
     )?;
     insert_revision(&tx, &row)?;
+    if let Some(p) = changed_policy {
+        recording::save(&tx, &row, p)?;
+    }
     #[cfg(test)]
     crate::recovery_tests::checkpoint("before_tag_update");
     tx.commit()?;

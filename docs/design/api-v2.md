@@ -29,6 +29,7 @@ Check with `rustyhistorian check-config <config.json>` and start with `rustyhist
 | GET /v2/health | registered certificate | Listener readiness. |
 | POST /v2/admin/tags | tag_admin | Search, read, create, update and retire metadata. |
 | POST /v2/ingest | collector for batch source | Original process batch, real time or late within retention. |
+| POST /v2/ingest/live | collector for sample source | One ordered delivery with the configured live recording policy. |
 | POST /v2/history/write | history_editor for batch source | Tagged operation import_original or correct. Actor comes from the authenticated certificate fingerprint. |
 | POST /v2/history/query | reader for tag | raw page, multi_raw, compare, first, latest endpoint, aggregate, interpolated or time_weighted. Optional version original or latest, default latest. |
 | GET /v2/history/frontier | history_editor | Read expected_sequence as a decimal string before preparing an edit. |
@@ -48,6 +49,45 @@ Use the same batch shape for each write. An import wraps the batch in `{"operati
 Process equality uses source, tag and UTC nanosecond. Compare exact typed payload, declared precision, offset and complete quality including class, original scheme, code and mapping revision. Signed and unsigned differ, finite float bits preserve signed zero, Boolean and text compare exactly. No NaN or infinity. Event ID is provenance. A process retransmission with a different label returns the original receipt in request order. Imports add event ID as occurrence in a separate original lane. Distinct imports may share an instant, even with identical payloads. Normal ingestion never creates a correction. Apply backfill within the cutoff only. Outside it reject the entire batch with outside_retention, including formerly successful retries. Document or quarantine expired outbox work. The server does not claim delivery for unknown lost requests.
 
 ORIGINAL merges process and explicit occurrences. LATEST suppresses originals inside every visible correction, including late arrivals. An interval [a,b) contributes its replacement at a and masks raw samples until b. The greatest authorized commit position wins wherever corrections overlap. No invented raw sample at b. No implicit interpolation, resumption value or quality carry. Filter the same captured revision cut before ordering, cursor continuation, endpoint selection, extrema and average. Break ties by commit position. Reject changing version across a cursor. Limit each latest snapshot to [16,384 matching candidates and 4,096 distinct intervals](../adr/0034-revision-candidates.md) after filtering by visible sequence. Repeated corrections to an identical interval retain their individual stored positions. Resolve the highest one only for the captured view. Reject excessive work before returning any result. Raw query times are UTC nanoseconds and exclusive upper bounds.
+
+## Live recording
+
+The default `POST /v2/ingest` stays lossless for every tag. Backfills, imports and corrections bypass sampling. Use `POST /v2/admin/tags` with the tag administrator certificate and include `recording` on create or update. Supply the complete metadata as usual. Omitting recording on update preserves the current rule. A stale revision rejects the entire edit.
+
+```json
+{"operation":"update","tag":"8","expected_revision":"1","metadata":{"name":"Pressure","engineering_unit":"bar"},"recording":{"rule":{"mode":"percentage_delta","percent":0.5,"low":0,"high":100},"heartbeat_ms":60000}}
+```
+
+| Rule | Selection after the first real reading |
+| --- | --- |
+| `{"mode":"all"}` | All / Forced, every distinct observation. Default. |
+| `{"mode":"cyclic","interval_ms":1000}` | First actual reading in each occupied UTC interval, aligned to Unix epoch using floor division. No timestamp rounding or gap filling. |
+| `{"mode":"on_change"}` | Exact typed value change, including the sign of floating-point zero. |
+| `{"mode":"absolute_delta","threshold":2.5}` | Numeric distance strictly greater than the finite nonnegative threshold. |
+| `{"mode":"percentage_delta","percent":1,"low":-50,"high":50}` | Numeric distance strictly greater than percent times (high − low) divided by 100. Percent is 0–100. Finite high must exceed finite low. |
+
+Intervals and optional `heartbeat_ms` are integer milliseconds from 1 to 4294967295. Numeric settings use finite binary64. Distances use exact binary arithmetic including full-width integer observations. Compare with the last selected live ORIGINAL, independent of later historical corrections and lossless writes. The next actual reading at or after the heartbeat deadline is selected. Silence never synthesizes samples.
+
+Submit one request to `POST /v2/ingest/live` with the source collector certificate. The request body limit is 128 KiB.
+
+```json
+{"source":"1","epoch":"1","number":"1","event":{"tag":"8","event_id":"pump-10","event_time":{"unix_nanos":"1500000000","precision":9},"value":{"type":"float","value":5.2},"quality":{"class":"good"}},"force":false,"reconnected":true}
+```
+
+- Persist one outstanding delivery per tag. Start at number 1 per tag and active source epoch, advance by one only after a definitive success. On uncertainty resend the same request including flags. Only the most recent number is retryable. Changed retries conflict. Older numbers and gaps are rejected. The retention fence takes precedence. A filtered event cannot be retrieved.
+- A 200 reply with `outcome` equal to `stored` or `replayed` carries a single `receipt` with the ordinary v2 receipt fields. A filtered response is exactly `{"outcome":"filtered"}`. It confirms a decision and carries no measurement receipt. The existing lossless Store and Forward adapter remains bound to the batch route.
+- The first distinct observation, first after a rule change or expired baseline, complete quality and null transitions, and requests flagged `force` or `reconnected` always pass selection. Both flags default to false. Mark the first actual reading after reconnect explicitly. A collector may force only its own source. A conflicting original still fails.
+- Distinct arrivals at or below the live event-time high water mark pass conservatively. Following a late insertion, the next reading beyond that mark re-establishes the baseline. This can store extra values in a disordered stream. Exact existing originals return a replay without manufacturing a new sample.
+
+The exclusive-owner JSON-lines CLI `rustyhistorian run STATE` accepts the following commands. Use native JSON integers for CLI IDs, times and counters. The CLI must have sole ownership while the service is stopped.
+
+```jsonl
+{"op":"set_recording","tag":8,"expected_revision":1,"recording":{"rule":{"mode":"on_change"},"heartbeat_ms":60000}}
+{"op":"recording","tag":8}
+{"op":"ingest_live","sample":{"source":1,"epoch":1,"number":1,"event":{"tag":8,"event_id":"pump-10","event_time":{"unix_nanos":1500000000,"precision":9},"value":{"type":"float","value":5.2},"quality":{"class":"good"}}}}
+```
+
+See [ADR 0041](../adr/0041-live-recording.md) for retry, backup and recovery boundaries.
 
 ## Reading a version
 
@@ -87,7 +127,7 @@ Use `Content-Type: application/json` on all POST requests. Each line is a separa
 {"operation":"retire","tag":"8","expected_revision":"2"}
 ```
 
-Search returns tags. Create returns 201. Other successes return 200. Tag replies carry definition, revision, metadata, retired and changed_ns. The backup role posts `{"name":"shift-01"}` to create backup-shift-01. Use 1–64 lowercase letters, digits or hyphens. The 201 response includes captured sequences and copied_bytes. The operator reads configuration, load, ingest, queries, maintenance and storage. Counters start over on process restart. Monitor native_wal.requires_recovery, unarchived_rows, pending_expiration, active_archive_bytes, archive_errors and busy_responses alongside disk space and collector queue age.
+Search returns tags. Create returns 201. Other successes return 200. Tag replies carry definition, revision, metadata, recording, retired and changed_ns. The backup role posts `{"name":"shift-01"}` to create backup-shift-01. Use 1–64 lowercase letters, digits or hyphens. The 201 response includes captured sequences and copied_bytes. The operator reads configuration, load, ingest, queries, maintenance and storage. Counters start over on process restart. Monitor native_wal.requires_recovery, unarchived_rows, pending_expiration, active_archive_bytes, archive_errors and busy_responses alongside disk space and collector queue age.
 
 The service bounds the TLS listener to 16 connections, four ingest buffers, four engine jobs and two history jobs. Write bodies are at most 8 MiB, queries and tag operations 16 KiB, backup requests 1 KiB. Text is limited to 16 KiB of UTF-8. event_id and scheme use ASCII letters, digits, dot, colon, dash or underscore, up to 128 and 64 bytes respectively. Precision 0–9 must be consistent with timestamp divisibility. Preserve UTC offset minutes when known. A missing value requires non-good quality. Preserve the source's unsigned 32-bit status and positive mapping revision. Query bounds and context apply even to authorized readers. Use smaller pages or ranges when necessary.
 

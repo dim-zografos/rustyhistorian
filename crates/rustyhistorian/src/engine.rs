@@ -55,7 +55,7 @@ impl Default for Limits {
 
 /// A local RustyHistorian state directory with one exclusive owner.
 pub struct Engine {
-    native: native_wal::Tail,
+    pub(crate) native: native_wal::Tail,
     pub(crate) connection: Connection,
     limits: Limits,
     pub(crate) root: PathBuf,
@@ -417,7 +417,7 @@ impl Engine {
         tag: TagDefinition,
         metadata: TagMetadata,
     ) -> Result<TagRevision, Error> {
-        tags::create(&mut self.connection, tag, metadata, reception_time()?)
+        self.create_configured_tag(tag, metadata, Default::default())
     }
 
     pub fn update_tag(
@@ -426,14 +426,7 @@ impl Engine {
         expected: i64,
         metadata: TagMetadata,
     ) -> Result<TagRevision, Error> {
-        self.native.invalidate(tag);
-        tags::change(
-            &mut self.connection,
-            tag,
-            expected,
-            TagChange::Edit(metadata),
-            reception_time()?,
-        )
+        self.configure_tag(tag, expected, metadata, None)
     }
 
     pub fn retire_tag(&mut self, tag: TagId, expected: i64) -> Result<TagRevision, Error> {

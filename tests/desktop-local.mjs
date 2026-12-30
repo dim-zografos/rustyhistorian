@@ -36,6 +36,17 @@ await session(binary,state,async send=>{
   ];
   for (const [index,[name,source,kind,engineering_unit,description]] of tags.entries())
     await send({op:'create_tag',tag:{id:index+1,source,kind},metadata:{name,description,engineering_unit}});
+  const recording={rule:{mode:'percentage_delta',percent:0.5,low:0,high:1200},heartbeat_ms:60000};
+  const rev=await send({op:'set_recording',tag:4,expected_revision:1,recording});
+  assert.equal(rev.revision,2);
+  assert.deepEqual(await send({op:'recording',tag:4}),recording);
+  const live=number=>send({op:'ingest_live',sample:{source:2,epoch:1,number,event:{
+    tag:4,event_id:'steam-'+number,event_time:{unix_nanos:JSON.rawJSON(String(1767225600000000000n+BigInt(number)*1000000000n)),precision:9},
+    value:{type:'float',value:550+number},quality:{class:'good'}
+  }}});
+  assert.equal((await live(1)).outcome,'stored');
+  assert.equal((await live(1)).outcome,'replayed');
+  assert.deepEqual(await live(2),{outcome:'filtered'});
   for(let n=0;n<3;n++){
     const events=Array.from({length:512},(_,i)=>({
       tag:1,event_id:'s-'+n+'-'+i,event_time:{unix_nanos:JSON.rawJSON(String(1767225600000000000n+BigInt(n*512+i)*1000000000n)),precision:9,offset_minutes:null},

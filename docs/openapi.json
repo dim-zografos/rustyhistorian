@@ -168,6 +168,133 @@
         }
       }
     },
+    "/v2/ingest/live": {
+      "post": {
+        "operationId": "ingestLive",
+        "summary": "Apply the tag recording rule to one ordered delivery",
+        "x-role": "collector",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]{0,18}$",
+                    "description": "Positive signed 64-bit identifier"
+                  },
+                  "epoch": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]{0,18}$",
+                    "description": "Positive signed 64-bit identifier"
+                  },
+                  "number": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]{0,18}$",
+                    "description": "Positive signed 64-bit identifier"
+                  },
+                  "event": {
+                    "$ref": "#/components/schemas/Event"
+                  },
+                  "force": {
+                    "type": "boolean"
+                  },
+                  "reconnected": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "source",
+                  "epoch",
+                  "number",
+                  "event"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "outcome": {
+                          "const": "filtered"
+                        }
+                      },
+                      "required": [
+                        "outcome"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "outcome": {
+                          "enum": [
+                            "stored",
+                            "replayed"
+                          ]
+                        },
+                        "receipt": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "event_id": {
+                              "type": "string"
+                            },
+                            "position": {
+                              "$ref": "#/components/schemas/Position"
+                            },
+                            "received_ns": {
+                              "type": "string",
+                              "pattern": "^(0|-?[1-9][0-9]{0,18})$",
+                              "description": "Signed 64-bit decimal"
+                            },
+                            "replayed": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "event_id",
+                            "position",
+                            "received_ns",
+                            "replayed"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "outcome",
+                        "receipt"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Rejected request. Inspect code and retained_from_ns. See api-v2.md for retry rules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v2/history/frontier": {
       "get": {
         "operationId": "frontier",
@@ -422,6 +549,100 @@
       }
     },
     "schemas": {
+      "Recording": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "rule": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "mode": {
+                    "enum": [
+                      "all",
+                      "on_change"
+                    ]
+                  }
+                },
+                "required": [
+                  "mode"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "mode": {
+                    "const": "cyclic"
+                  },
+                  "interval_ms": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4294967295
+                  }
+                },
+                "required": [
+                  "mode",
+                  "interval_ms"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "mode": {
+                    "const": "absolute_delta"
+                  },
+                  "threshold": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "mode",
+                  "threshold"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "mode": {
+                    "const": "percentage_delta"
+                  },
+                  "percent": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "low": {
+                    "type": "number"
+                  },
+                  "high": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "mode",
+                  "percent",
+                  "low",
+                  "high"
+                ]
+              }
+            ]
+          },
+          "heartbeat_ms": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          }
+        },
+        "required": [
+          "rule"
+        ]
+      },
       "Range": {
         "type": "object",
         "additionalProperties": false,
@@ -540,6 +761,9 @@
           "metadata": {
             "$ref": "#/components/schemas/Metadata"
           },
+          "recording": {
+            "$ref": "#/components/schemas/Recording"
+          },
           "retired": {
             "type": "boolean"
           },
@@ -560,6 +784,7 @@
           "definition",
           "revision",
           "metadata",
+          "recording",
           "retired",
           "changed_ns"
         ]
@@ -646,6 +871,9 @@
               },
               "metadata": {
                 "$ref": "#/components/schemas/Metadata"
+              },
+              "recording": {
+                "$ref": "#/components/schemas/Recording"
               }
             },
             "required": [
@@ -675,6 +903,9 @@
               },
               "metadata": {
                 "$ref": "#/components/schemas/Metadata"
+              },
+              "recording": {
+                "$ref": "#/components/schemas/Recording"
               }
             },
             "required": [

@@ -15,6 +15,7 @@ struct Editor {
     unit: String,
     revision: Option<String>,
     retiring: bool,
+    recording: crate::recording::Fields,
 }
 
 const KINDS: [&str; 5] = ["float", "signed", "unsigned", "boolean", "text"];
@@ -39,6 +40,7 @@ impl Editor {
             description: string(&m["description"]),
             revision: Some(row["revision"].as_str()?.into()),
             retiring: false,
+            recording: crate::recording::Fields::load(&row["recording"])?,
         })
     }
 
@@ -50,10 +52,10 @@ impl Editor {
                 json!({"operation":"retire","tag":self.id,"expected_revision":rev})
             }
             Some(rev) => {
-                json!({"operation":"update","tag":self.id,"expected_revision":rev,"metadata":meta})
+                json!({"operation":"update","tag":self.id,"expected_revision":rev,"metadata":meta,"recording":self.recording.value(self.kind<3).ok()})
             }
             None => {
-                json!({"operation":"create","tag":self.id,"source":self.source,"kind":KINDS[self.kind],"metadata":meta})
+                json!({"operation":"create","tag":self.id,"source":self.source,"kind":KINDS[self.kind],"metadata":meta,"recording":self.recording.value(self.kind<3).ok()})
             }
         }
     }
@@ -93,6 +95,7 @@ impl Editor {
                 );
             });
         }
+        self.recording.show(ui, self.kind < 3);
         if let Some(rev) = &self.revision {
             ui.label(format!("Editing revision {rev}"));
             ui.checkbox(
@@ -103,10 +106,17 @@ impl Editor {
         let label = if self.retiring {
             "Confirm retirement"
         } else if self.revision.is_some() {
-            "Save metadata"
+            "Save changes"
         } else {
             "Create tag"
         };
+        if !self.retiring
+            && let Err(message) = self.recording.value(self.kind < 3)
+        {
+            ui.colored_label(ERROR, message);
+            ui.add_enabled_ui(false, |ui| highlight(ui, label));
+            return None;
+        }
         highlight(ui, label).then(|| Operation::Tags(self.action()))
     }
 }
@@ -182,7 +192,12 @@ fn table_row(
 impl Tags {
     #[cfg(feature = "screenshots")]
     pub fn preview_editor(&mut self, data: &Value) {
-        let row = &data["tags"][0];
+        let row = data["tags"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["recording"]["rule"]["mode"] == "percentage_delta")
+            .expect("Synthetic live recording policy");
         let edit = Editor::load(row).expect("Synthetic tag");
         self.selected = Some(edit.id.clone());
         self.editor = Some(edit);
@@ -449,5 +464,18 @@ fn edits_and_retirement_use_the_captured_revision() {
     assert_eq!(
         tag.action(),
         json!({"tag":"8","operation":"retire","expected_revision":"7"})
+    );
+}
+
+#[test]
+fn editor_roundtrips_recording_without_losing_revision_or_precision() {
+    let policy = json!({"rule":{"mode":"percentage_delta","percent":0.0123456789012345,"low":-10.0,"high":300.0},"heartbeat_ms":60000});
+    let row = json!({"definition":{"kind":"float","id":"8","source":"1"},"metadata":{"name":"Pressure"},"revision":"7","retired":false,"recording":policy});
+    let editor = Editor::load(&row).unwrap();
+    assert_eq!(editor.action()["recording"], policy);
+    assert_eq!(editor.action()["expected_revision"], "7");
+    assert_eq!(
+        Editor::default().action()["recording"],
+        json!({"rule":{"mode":"all"}})
     );
 }
