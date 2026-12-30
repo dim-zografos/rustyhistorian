@@ -50,6 +50,10 @@ function duration(seconds) {
 }
 
 let previousSample;
+function retentionUnit(c) {
+  return c.retention_months != null ? "months" : c.retention_years != null ? "years" : "seconds";
+}
+
 function showOperations(snapshot) {
   const { storage, load, ingest, queries, maintenance, configuration } = snapshot;
   const live = BigInt(storage.live_rows);
@@ -60,7 +64,7 @@ function showOperations(snapshot) {
   set("measurement-backend", storage.backend === "native" ? "Native WAL" :
     "Unknown");
   set("native-usage", native ? bytes(native.bytes) + " / " + bytes(native.limit_bytes) : "—");
-  set("writer-state", native ? (native.requires_recovery ? "Recovery required" : "Ready") : "—");
+  set("writer-state", native ? (native.requires_recovery ? "Recovery required" : storage.low_space ? "Stopped · low disk space" : "Ready") : "—");
   set("compactions", quantity(maintenance.compactions));
   set("queued-batches", quantity(load.queued_ingest_batches));
   set("last-ingest", ingest.successful_transactions === "0" ? "—" :
@@ -79,6 +83,8 @@ function showOperations(snapshot) {
   set("archive-percent", decimals.format(percent) + "% archived");
   byId("archive-meter").value = percent;
   set("archive-rows", quantity(archived));
+  set("disk-free", storage.available_bytes == null ? "—" : bytes(storage.available_bytes));
+  set("disk-reserve", storage.recovery_reserve_bytes == null ? "—" : bytes(storage.recovery_reserve_bytes));
   set("archive-bytes", bytes(storage.active_archive_bytes));
   set("active-segments", quantity(storage.active_segments));
   set("expired-rows", quantity(storage.expired_identities));
@@ -96,7 +102,10 @@ function showOperations(snapshot) {
   set("listen-address", configuration.listen);
   set("archive-interval", duration(configuration.archive_interval_ms / 1000));
   set("query-timeout", duration(configuration.query_timeout_ms / 1000));
-  set("retention", configuration.retention_seconds === null ? "Disabled" : duration(configuration.retention_seconds));
+  const unit = retentionUnit(configuration);
+  const period = configuration["retention_" + unit];
+  set("retention", period == null ? "Unlimited" : unit === "seconds" ? duration(period)
+    : period + " " + (period === 1 ? unit.slice(0,-1) : unit));
   set("sample-time", "Updated " + new Date().toLocaleTimeString());
 }
 
@@ -111,12 +120,16 @@ function operations() {
     list.prepend(li);
     if (list.childElementCount > 50) list.lastElementChild.remove();
   }
+  byId("retention-unit").addEventListener("change", () => {
+    byId("retention-setting").max = {seconds:9223372036, months:3600, years:300}[byId("retention-unit").value];
+  });
   byId("settings-form").addEventListener("submit", event => {
     event.preventDefault();
     set("patch", JSON.stringify({
       archive_interval_ms: Number(byId("archive-setting").value),
       query_timeout_ms: Number(byId("timeout-setting").value),
-      retention_seconds: Number(byId("retention-setting").value) || null,
+      retention_seconds: null, retention_months: null, retention_years: null,
+      ["retention_" + byId("retention-unit").value]: Number(byId("retention-setting").value) || null,
     }, null, 2));
   });
   const refresh = byId("refresh");
@@ -130,14 +143,17 @@ function operations() {
       if (!populated) {
         byId("archive-setting").value = c.archive_interval_ms;
         byId("timeout-setting").value = c.query_timeout_ms;
-        byId("retention-setting").value = c.retention_seconds ?? "";
+        const unit = retentionUnit(c);
+        byId("retention-unit").value = unit;
+        byId("retention-setting").max = {seconds:9223372036, months:3600, years:300}[unit];
+        byId("retention-setting").value = c["retention_" + unit] ?? "";
         populated = true;
       }
       set("access-status", c.clients + " client fingerprints configured · Online backup " +
         (c.backup_enabled ? "enabled" : "disabled"));
       const fenced = storage.native_wal?.requires_recovery !== false;
-      const health = fenced ? "Recovery required" : "Connected";
-      connection(health, fenced);
+      const health = fenced ? "Recovery required" : storage.low_space ? "Stopped · low disk space" : "Connected";
+      connection(health, fenced || storage.low_space === true);
       log(health + " · Archive errors " + m.archive_errors + " · Maintenance errors " +
         m.maintenance_errors + " · Query timeouts " + queries.timed_out + " · Busy responses " + snapshot.load.busy_responses);
     } catch (error) {
