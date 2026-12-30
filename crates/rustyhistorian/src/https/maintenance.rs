@@ -37,20 +37,20 @@ pub(super) fn next_tick(
 
 pub(super) async fn maintain_files(
     api: Arc<Api>,
-    retention_ns: Option<i64>,
+    retention: Option<super::retention::Period>,
     compact: bool,
 ) -> Result<(), Error> {
     tokio::task::spawn_blocking(move || {
         api.with_engine(|engine| {
             engine.collect_retired()?;
             engine.collect_unreferenced()?;
-            if let Some(retention_ns) = retention_ns {
-                engine.advance_retention(retention_cutoff(retention_ns)?)?;
+            if let Some(retention) = retention {
+                engine.advance_retention(retention_cutoff(retention)?)?;
             }
             Ok(())
         })?;
 
-        if retention_ns.is_some() {
+        if retention.is_some() {
             let deadline = Instant::now() + RECLAIM_BUDGET;
             let mut retired = 0;
             for step in 0..MAX_STEPS {

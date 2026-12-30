@@ -14,7 +14,9 @@ Start with [server.example.json](../examples/server.example.json). Replace the t
 | `archive_interval_ms` | 2,500 ms, range 25–60,000 | Maintenance interval. Inspect queue growth after changes. |
 | `ingest_group_window_ms` | 0 ms, range 0–10 | Wait for grouping writes. A successful new receipt still requires a recoverable, visible observation. |
 | `query_timeout_ms` | 8,000 ms, range 25–60,000 | History work deadline. Narrow requests before raising the budget. |
-| `retention_seconds` | Disabled when omitted, range 1–9,223,372,036 | Global event-time retention. Review the oldest required backfill first. |
+| `retention_seconds` | 1–9,223,372,036 | Fixed duration for the whole historian. |
+| `retention_months` | 1–3,600 | Calendar months for the whole historian. |
+| `retention_years` | 1–300 | Calendar years for the whole historian. |
 | `backup_directory` | Optional | Existing protected writable directory for online capture. A backup identity needs this directory. |
 
 ## Tags and data quality
@@ -31,7 +33,17 @@ Use distinct browser profiles for each client certificate. At `/admin`, an opera
 
 Record readiness, committed and archived sequence, queues, pending expiry, history timeouts, maintenance errors, free space and the last verified backup. Observe rates over comparable intervals. Correlate with Windows SCM events or the systemd journal. A responsive listener alone cannot establish recoverability.
 
+## When space runs low
+
+A new WAL commit must leave a 256 MiB recovery reserve. The writer checks free space on the WAL and catalogue volumes before mutating the WAL. If the proposed write would enter the reserve it stops accepting new data and returns HTTP 503 `disk_full` immediately, without a receipt. It never waits for space, evicts history for capacity or silently samples. Reads and verified exact retries remain possible. A later request rechecks capacity. A physical write or sync failure after admission requires recovery before more writes. Keep unconfirmed originals in the collector's durable queue.
+
+Operator status shows the smaller available byte count, the reserve and whether free space has reached the reserve. A large batch or archive replacement can be refused earlier. These are point-in-time checks. Allow extra space for other processes and replacement files. The qualification host separately keeps 8 GiB free.
+
 ## Retention and compaction
+
+Retention is **off by default**. Set at most one non-null period in the service JSON. To keep one calendar month use `"retention_months": 1`. To keep ten years use `"retention_years": 10` and remove the previous setting. In the operator console open **Service settings → Prepare a settings change**, choose a period and unit, then merge the generated fields into the service configuration. A blank period disables future advancement. Run `rustyhistorian check-config server.json` before restarting the service. Back up before shortening the period.
+
+Startup and maintenance subtract the period from the current UTC clock. Calendar periods preserve the time of day and clamp a missing date to the final day of the destination month. For example, 31 March 2024 at noon minus one month is 29 February at noon. Samples at the cutoff remain eligible. The same cutoff applies to all tags, backfills and versions. Ensure the host clock is correct before enabling expiry.
 
 Retention advances a logical event-time fence. A successful write can subsequently expire. Requests before that fence are rejected, including a retry after expiry. Retain external receipts independently when operational records require them. Increasing the configured duration cannot bring expired data back. Schedule a verified backup before shortening it.
 

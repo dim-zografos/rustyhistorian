@@ -6,6 +6,7 @@ mod console;
 mod ingest;
 mod maintenance;
 mod operations;
+mod retention;
 mod tags;
 mod wire;
 
@@ -87,8 +88,8 @@ pub(crate) fn serve(
     let settings = Arc::new(Settings::load(config)?);
     report(ServiceStage::Recovering)?;
     let mut engine = Engine::open(root, Limits::default())?;
-    if let Some(retention_ns) = settings.retention_ns {
-        engine.advance_retention(retention_cutoff(retention_ns)?)?;
+    if let Some(retention) = settings.retention {
+        engine.advance_retention(retention_cutoff(retention)?)?;
     }
     let runtime = tokio::runtime::Builder::new_current_thread()
         .max_blocking_threads(MAX_ENGINE_JOBS + 1)
@@ -127,7 +128,7 @@ async fn listen(
     let maintenance = tokio::spawn(maintain_in_background(
         api,
         settings.archive_interval,
-        settings.retention_ns,
+        settings.retention,
         shutdown_rx.clone(),
     ));
 
@@ -415,7 +416,7 @@ async fn backup(
 async fn maintain_in_background(
     api: Arc<Api>,
     interval: Duration,
-    retention_ns: Option<i64>,
+    retention: Option<retention::Period>,
     mut shutdown: watch::Receiver<bool>,
 ) {
     let mut archiving = tokio::time::interval(interval);
@@ -434,12 +435,12 @@ async fn maintain_in_background(
                 if compact {
                     next_compaction = Instant::now() + COMPACTION_INTERVAL;
                 }
-                let result = maintenance::maintain_files(Arc::clone(&api), retention_ns, compact).await;
+                let result = maintenance::maintain_files(Arc::clone(&api), retention, compact).await;
                 if result.is_err() {
                     api.diagnostics.maintenance_errors.fetch_add(1, Relaxed);
                 }
                 let finished = tokio::time::Instant::now();
-                next_maintenance = if result.is_ok() && retention_ns.is_some() {
+                next_maintenance = if result.is_ok() && retention.is_some() {
                     maintenance::next_tick(started, finished)
                 } else {
                     finished + MAINTENANCE_INTERVAL
@@ -498,7 +499,7 @@ async fn maintain_in_background(
     }
 }
 
-fn retention_cutoff(retention_ns: i64) -> Result<i64, Error> {
+fn retention_cutoff(retention: retention::Period) -> Result<i64, Error> {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .ok()
@@ -506,7 +507,7 @@ fn retention_cutoff(retention_ns: i64) -> Result<i64, Error> {
         .ok_or(Error::Invalid(
             "retention clock is outside the supported range",
         ))?;
-    Ok(now.saturating_sub(retention_ns))
+    retention.cutoff(now)
 }
 
 fn report_background_error(operation: &str, error: Option<Error>, last: &mut Option<String>) {

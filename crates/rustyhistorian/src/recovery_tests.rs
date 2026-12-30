@@ -196,6 +196,16 @@ fn native_wal_worker(root: &Path, stage: &str) {
     }
     let result = journal.ingest_group(vec![batch("native-current", 2), batch("native-late", 0)]);
     match stage {
+        "native_space_reserve" => {
+            assert!(matches!(result, Err(Error::DiskFull)));
+            assert_eq!(journal.raw(TAG, RANGE, 4).unwrap().len(), 1);
+            assert!(journal.ingest(batch("observed", 1)).unwrap()[0].replayed);
+            assert!(matches!(
+                journal.ingest(batch("new", 2)),
+                Err(Error::DiskFull)
+            ));
+            return;
+        }
         "native_wal_error" | "native_witness_error" => assert!(matches!(result, Err(Error::Io(_)))),
         "native_wal_disk_full" => assert!(matches!(result, Err(Error::DiskFull))),
         _ => panic!("worker did not encounter the requested native journal checkpoint: {stage}"),
@@ -246,6 +256,7 @@ fn native_wal_recovers_rotation_and_both_phases_of_the_commit() {
 #[test]
 fn native_wal_does_not_publish_a_failed_sync_or_disk_full_as_success() {
     for stage in [
+        "native_space_reserve",
         "native_wal_error",
         "native_wal_disk_full",
         "native_witness_error",
@@ -274,6 +285,12 @@ fn native_wal_does_not_publish_a_failed_sync_or_disk_full_as_success() {
         assert_eq!(replay.position, first.position);
         assert_eq!(replay.received_ns, first.received_ns);
         assert!(replay.replayed);
+        if stage == "native_space_reserve" {
+            assert_eq!(recovered.raw(TAG, RANGE, 4).unwrap().len(), 1);
+            let new = recovered.ingest(batch("native-current", 2)).unwrap();
+            assert!(!new[0].replayed);
+            assert_eq!(new[0].position.sequence, first.position.sequence + 1);
+        }
     }
 }
 

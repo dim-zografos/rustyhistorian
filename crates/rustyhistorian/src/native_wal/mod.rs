@@ -464,6 +464,10 @@ impl Tail {
             crate::recovery_tests::checkpoint("before_commit");
             crate::recovery_tests::checkpoint("before_group_commit");
         }
+        if !pending.rows.is_empty() {
+            // The catalogue can be on a different volume from the WAL.
+            crate::filesystem::require_space(root, 1)?;
+        }
         self.log.append(&pending.rows)?;
         #[cfg(test)]
         {

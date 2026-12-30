@@ -40,6 +40,7 @@ pub const MAX_INGEST_GROUP_BATCHES: usize = 4;
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
     pub max_journal_events: u32,
+    /// Native WAL budget in units of 4096 bytes, independent of SQLite metadata.
     pub max_database_pages: u32,
 }
 
@@ -277,6 +278,18 @@ impl Engine {
         let mut usage = journal::usage(&self.root)?;
         usage.wal_bytes += self.native.stats().1;
         Ok(usage)
+    }
+
+    pub fn disk_space(&self) -> Result<(u64, u64), Error> {
+        let wal = self
+            .root
+            .parent()
+            .ok_or(Error::Invalid("missing store root"))?
+            .join(native_wal::WAL);
+        Ok((
+            fs4::available_space(wal)?.min(fs4::available_space(&self.root)?),
+            crate::filesystem::RECOVERY_RESERVE,
+        ))
     }
 
     /// Durably advance the earliest queryable event time without moving it backwards.

@@ -6,15 +6,14 @@ use std::{fs, io::ErrorKind, path::Path};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 
 use super::{
-    DIR_NAME, File, MAX_ACTIVE_ARCHIVE_BYTES, ParquetRecordBatchReaderBuilder, Segment,
-    archive_bytes, check_directory, check_file, prepare_segment, sync_directory, valid_filename,
+    DIR_NAME, File, ParquetRecordBatchReaderBuilder, Segment, check_directory, check_file,
+    prepare_segment, sync_directory, valid_filename,
 };
 use crate::{Error, MAX_BATCH_ROWS, Measurement, ValueKind, columnar, journal, profile, retention};
 
 const COMPACTION_SCAN: usize = 32;
 const MAX_COMPACTED_TEXT_ROWS: i64 = 512;
 const RETIRE_BATCH: usize = 32;
-const REPLACEMENT_HEADROOM: i64 = 128 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize)]
 pub struct CompactionReport {
@@ -308,9 +307,6 @@ fn commit_replacement(
 ) -> Result<(), Error> {
     // Keep a candidate if COMMIT itself returns an ambiguous outcome.
     if let Some(segment) = candidate.as_mut() {
-        if archive_bytes(&tx)? > MAX_ACTIVE_ARCHIVE_BYTES + REPLACEMENT_HEADROOM {
-            return Err(Error::Capacity("historical replacement file byte limit"));
-        }
         segment.file.keep = true;
     }
     tx.commit()?;

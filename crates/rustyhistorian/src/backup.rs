@@ -152,6 +152,23 @@ impl BackupPlan {
         let file_name = database
             .to_str()
             .ok_or(Error::Invalid("backup directory path must be Unicode"))?;
+        let wal = tail.backup_range()?;
+        let catalogue_bytes: i64 = connection.query_one(
+            "SELECT page_count * page_size FROM pragma_page_count, pragma_page_size",
+            [],
+            |r| r.get(0),
+        )?;
+        let required = u64::try_from(storage.active_archive_bytes)
+            .map_err(|_| Error::Integrity("invalid archive length"))?
+            .saturating_add(wal.2)
+            .saturating_add(catalogue_bytes.unsigned_abs().saturating_mul(2))
+            .saturating_add(MAX_MANIFEST_BYTES);
+        crate::filesystem::require_space(
+            target
+                .parent()
+                .ok_or(Error::Invalid("backup target needs a parent"))?,
+            required,
+        )?;
         create_private_directory(&target)?;
         let image = catalogue_snapshot(connection, MAX_IMAGE_BYTES)?;
         if image.is_none() {
@@ -162,7 +179,7 @@ impl BackupPlan {
                 .parent()
                 .ok_or(Error::Invalid("native catalogue root"))?,
             &target,
-            tail.backup_range()?,
+            wal,
         )?;
         Ok(Self {
             native,
@@ -247,10 +264,13 @@ impl Restoring {
         if manifest.version != FORMAT {
             return Err(Error::Invalid("unsupported backup format"));
         }
-        if manifest.journal.bytes > u64::from(limits.max_database_pages) * 65_536 {
-            return Err(Error::Capacity("backup journal size"));
-        }
         let target = absolute(target)?;
+        crate::filesystem::require_space(
+            target
+                .parent()
+                .ok_or(Error::Invalid("restore target needs a parent"))?,
+            manifest.report.copied_bytes,
+        )?;
         create_private_directory(&target)?;
         fresh_file(&target.join(RESTORING))?.sync_all()?;
         sync_parent(&target)?;
@@ -351,6 +371,7 @@ fn copy_segments(
         if !segments::valid_filename(&name) {
             return Err(Error::Integrity("invalid backup segment name"));
         }
+        crate::filesystem::require_space(&target, bytes)?;
         copy_verified(&source.join(&name), &target.join(&name), bytes, &digest)?;
         total += bytes;
     }

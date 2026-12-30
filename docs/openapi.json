@@ -1679,6 +1679,45 @@
           },
           "configuration": {
             "type": "object",
+            "description": "A single global expiry period. All null disables automatic advancement.",
+            "properties": {
+              "retention_seconds": {
+                "oneOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9223372036
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "retention_months": {
+                "oneOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3600
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "retention_years": {
+                "oneOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 300
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
             "additionalProperties": true
           },
           "load": {
@@ -1699,6 +1738,20 @@
           },
           "storage": {
             "type": "object",
+            "properties": {
+              "available_bytes": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,19})$"
+              },
+              "recovery_reserve_bytes": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,19})$"
+              },
+              "low_space": {
+                "type": "boolean",
+                "description": "True at or below the recovery reserve. A proposed write can be refused sooner if it does not fit."
+              }
+            },
             "additionalProperties": true
           }
         },

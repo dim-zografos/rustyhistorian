@@ -41,7 +41,6 @@ pub(crate) const DAY_NS: i64 = 86_400_000_000_000;
 pub(crate) const DIR_NAME: &str = "segments";
 pub(crate) const MAX_SELECTED_FILES: usize = 512;
 pub(crate) const MAX_SELECTED_FILE_BYTES: i64 = 256 * 1024 * 1024;
-const MAX_ACTIVE_ARCHIVE_BYTES: i64 = 1024 * 1024 * 1024;
 const MAX_ARCHIVE_PAYLOAD_BYTES: usize = 8 * 1024 * 1024;
 const MAX_BACKGROUND_ROWS: usize = 16_384;
 const MIN_BACKLOG_ROWS: usize = 1024;
@@ -169,7 +168,6 @@ pub struct ArchivePlan {
     root: PathBuf,
     previous: i64,
     end: i64,
-    available_bytes: i64,
     prefix: Vec<(i64, Measurement)>,
 }
 
@@ -216,27 +214,13 @@ pub(crate) fn plan(
     let Some((_, last)) = prefix.last() else {
         return Ok(None);
     };
-    let available_bytes = MAX_ACTIVE_ARCHIVE_BYTES.saturating_sub(archive_bytes(connection)?);
-    if available_bytes <= 0 {
-        return Err(Error::Capacity("historical file byte limit"));
-    }
     Ok(Some(ArchivePlan {
         lease,
         root: root.to_owned(),
         previous,
         end: last.position.sequence,
-        available_bytes,
         prefix,
     }))
-}
-
-fn archive_bytes(connection: &Connection) -> Result<i64, Error> {
-    Ok(connection.query_one(
-        "SELECT (SELECT coalesce(sum(file_bytes), 0) FROM segments) +
-                (SELECT coalesce(sum(file_bytes), 0) FROM retired_segments)",
-        [],
-        |row| row.get(0),
-    )?)
 }
 
 impl ArchivePlan {
@@ -259,14 +243,9 @@ impl ArchivePlan {
         fs::create_dir_all(&directory)?;
         check_directory(&directory)?;
         let mut files = Vec::with_capacity(groups.len());
-        let mut available_bytes = self.available_bytes;
         for ((day, kind), rows) in groups {
             let prefix = format!("segment-{}-{}-{day}-{kind}", self.previous + 1, self.end);
             let candidate = prepare_segment(&directory, &prefix, kind, day, rows)?;
-            available_bytes -= candidate.file.bytes;
-            if available_bytes < 0 {
-                return Err(Error::Capacity("historical file byte limit"));
-            }
             files.push(candidate);
         }
         sync_directory(&self.root, &directory)?;
@@ -477,6 +456,12 @@ fn write_segment(
     prefix_name: &str,
     batch: &RecordBatch,
 ) -> Result<WrittenFile, Error> {
+    crate::filesystem::require_space(
+        directory,
+        (batch.get_array_memory_size() as u64)
+            .saturating_mul(2)
+            .saturating_add(1 << 20),
+    )?;
     let (name, path, file) = reserve_file(directory, prefix_name)?;
     let mut candidate = WrittenFile {
         name,

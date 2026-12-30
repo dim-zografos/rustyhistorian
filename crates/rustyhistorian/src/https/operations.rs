@@ -209,6 +209,7 @@ pub(super) async fn status(
         let (mut value, pending) = api.with_engine(|engine| {
             let storage = engine.storage_status()?;
             let (bytes,limit,segments,writable)=engine.native_wal_usage();
+            let (available, reserve) = engine.disk_space()?;
             let files = engine.journal_usage()?;
             let pending = engine.expiration_snapshot()?;
             let counters = &api.diagnostics;
@@ -271,6 +272,9 @@ pub(super) async fn status(
                     "active_segments": Decimal(storage.active_segments),
                     "retired_segments": Decimal(storage.retired_segments),
                     "active_archive_bytes": Decimal(storage.active_archive_bytes),
+                    "available_bytes": Decimal(available),
+                    "recovery_reserve_bytes": Decimal(reserve),
+                    "low_space": available <= reserve,
                     "journal_file_bytes": Decimal(files.database_bytes),
                     "wal_file_bytes": Decimal(files.wal_bytes),
                     "shm_file_bytes": Decimal(files.shared_memory_bytes),

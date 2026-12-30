@@ -331,6 +331,32 @@ fn identifies_original_quality_on_replay_and_rejects_out_of_scope_or_invalid_eve
 }
 
 #[test]
+fn metadata_can_grow_beyond_a_small_wal_budget() {
+    let root = tempfile::tempdir().unwrap();
+    let limits = Limits {
+        max_database_pages: 32,
+        ..Limits::default()
+    };
+    let mut store = initialize(root.path(), limits);
+    for id in 100..1100 {
+        store
+            .register_tag(TagDefinition {
+                id: TagId(id),
+                source: SOURCE,
+                kind: ValueKind::Signed,
+            })
+            .unwrap();
+    }
+    drop(store);
+    let store = Engine::open(root.path(), limits).unwrap();
+    assert_eq!(store.native_wal_usage().1, 32 * 4096);
+    assert_eq!(
+        store.tag(TagId(1099), None).unwrap().definition.kind,
+        ValueKind::Signed
+    );
+}
+
+#[test]
 fn native_wal_limits_do_not_damage_earlier_receipts() {
     let root = tempfile::tempdir().unwrap();
     let limits = Limits {
