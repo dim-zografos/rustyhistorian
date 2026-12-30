@@ -3,6 +3,8 @@ target/
 /.local/
 /.scratch/
 /.history-limit-*/
+/.global-retention-*/
+/.admin-test-*/
 /.tls-rotation-*/
 /dist/
 /artifacts/

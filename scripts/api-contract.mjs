@@ -75,7 +75,7 @@ function route(path,operationId,role,summary,input,output) {
       ...(path==='admin/tags'?{201:reply('Created',ref('Tag'))}:{}),
       ...(path==='operations/backup'?{201:reply('Captured',output)}:{}),
       ...(path==='history/query'?{422:reply(
-        'The entire request failed. Capacity includes a 512-file and 256 MiB selection budget. Narrow the time range. No partial series or continuation token.',
+        'The entire request failed. Capacity includes row, payload and revision work limits. Narrow the time range. No partial series or continuation token.',
         shape({code:{enum:['capacity','response_limit']}}))}:{}),
       default:reply('Rejected request. Inspect code and retained_from_ns. See api-v2.md for retry rules.',ref('Error'))}}};
 }

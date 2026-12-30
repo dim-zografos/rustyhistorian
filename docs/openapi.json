@@ -274,7 +274,7 @@
             }
           },
           "422": {
-            "description": "The entire request failed. Capacity includes a 512-file and 256 MiB selection budget. Narrow the time range. No partial series or continuation token.",
+            "description": "The entire request failed. Capacity includes row, payload and revision work limits. Narrow the time range. No partial series or continuation token.",
             "content": {
               "application/json": {
                 "schema": {
