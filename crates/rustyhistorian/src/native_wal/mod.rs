@@ -527,6 +527,27 @@ impl Tail {
         self.history.discard(end);
         self.log.reclaim(end)
     }
+    pub(crate) fn visit_interval(
+        &self,
+        tag: TagId,
+        start: i64,
+        end: i64,
+        mut visit: impl FnMut(&Measurement) -> Result<(), Error>,
+    ) -> Result<(), Error> {
+        let first = CommitPosition {
+            sequence: i64::MIN,
+            row: 0,
+        };
+        for slot in self
+            .history
+            .times
+            .range((tag, start, first)..(tag, end, first))
+            .map(|(_, i)| *i)
+        {
+            visit(&self.history.rows[slot - self.history.base])?;
+        }
+        Ok(())
+    }
     pub(crate) fn recent(
         &self,
         tag: TagId,

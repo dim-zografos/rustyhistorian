@@ -8,7 +8,8 @@ mod maintenance;
 mod proof;
 pub(crate) use calendar::recover_calendar;
 mod scan;
-pub(crate) use scan::{FileSelection, select_files};
+pub(crate) use maintenance::visit_interval;
+pub(crate) use scan::{FileSelection, read_cut, select_files};
 
 pub use maintenance::{
     CompactionReport, ConsolidationPlan, ExpirationSnapshot, PreparedConsolidation,

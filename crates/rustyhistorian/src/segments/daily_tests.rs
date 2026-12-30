@@ -171,3 +171,215 @@ fn daily_calendar_separates_types_and_utc_days() {
     assert!(!dir.path().join("archive/1970").exists());
     assert!(e.ingest(mixed).unwrap().iter().all(|r| r.replayed));
 }
+
+#[test]
+fn interval_scan_uses_one_cut_with_gaps_revisions_quality_and_true_extrema() {
+    use crate::{Correction, HistoryVersion};
+    let dir = tempfile::tempdir().unwrap();
+    let mut e = Engine::initialize(dir.path(), Limits::default()).unwrap();
+    e.register_source(SourceId(1), 1).unwrap();
+    e.register_tag(TagDefinition {
+        id: TagId(1),
+        source: SourceId(1),
+        kind: ValueKind::Unsigned,
+    })
+    .unwrap();
+    for start in [0, 4096, 8192] {
+        e.ingest(batch(start, 4096)).unwrap();
+        e.flush().unwrap();
+    }
+    e.compact_segments().unwrap();
+    let range = TimeRange {
+        start_ns: 0,
+        end_ns: Some(40001),
+    };
+    let mut bad = batch(30000, 1);
+    bad.events[0].quality.class = QualityClass::Bad;
+    bad.events[0].value = None;
+    e.ingest(bad).unwrap();
+    let mut spike = batch(1, 1);
+    spike.events[0].value = Some(Value::Unsigned(u64::MAX));
+    e.correct(
+        spike,
+        Correction {
+            actor: "test".into(),
+            reason: "synthetic".into(),
+            expected_sequence: e.committed_sequence(),
+            end_ns: Some(3),
+        },
+    )
+    .unwrap();
+    let snapshot = e
+        .interval_snapshot(TagId(1), range, 10000, HistoryVersion::Latest)
+        .unwrap();
+    e.ingest(batch(25000, 1)).unwrap();
+    e.flush().unwrap();
+    e.compact_segments().unwrap();
+    assert_eq!(e.collect_retired().unwrap(), 0);
+    let b = snapshot.execute().unwrap();
+    assert_eq!(b.len(), 5);
+    assert_eq!(
+        (b[0].count, b[1].count, b[2].count, b[3].count, b[4].count),
+        (9999, 2288, 0, 1, 0)
+    );
+    assert_eq!(
+        b[0].maximum.as_ref().unwrap().event.value,
+        Some(Value::Unsigned(u64::MAX))
+    );
+    assert_eq!(
+        b[0].last.as_ref().unwrap().event.event_time.unix_nanos,
+        9999
+    );
+    assert_eq!(b[3].bad, 1);
+    assert_eq!(b[3].average, None);
+    assert_eq!(
+        b[3].first.as_ref().unwrap().event.quality.class,
+        QualityClass::Bad
+    );
+    assert_eq!(b[4].range.end_ns, Some(40001));
+    let b = e
+        .interval_snapshot(TagId(1), range, 10000, HistoryVersion::Original)
+        .unwrap()
+        .execute()
+        .unwrap();
+    assert_eq!(b[0].count, 10000);
+    assert_eq!(b[0].average, Some(4999.5));
+    assert_eq!(b[2].count, 1);
+    assert!(
+        e.interval_snapshot(TagId(1), range, 0, HistoryVersion::Latest)
+            .is_err()
+    );
+    assert!(
+        e.interval_snapshot(TagId(1), range, 1, HistoryVersion::Latest)
+            .is_err()
+    );
+}
+
+/// Real bytes on an isolated local volume. Never run as an incidental CI test.
+#[test]
+#[ignore = "dedicated physical volume and 8 GiB reserve required"]
+fn retained_text_file_exceeds_one_gib() {
+    use std::time::Instant;
+    const GIB: u64 = 1 << 30;
+    let base =
+        std::env::var_os("RUSTYHISTORIAN_LARGE_LAB").expect("explicit disposable lab parent");
+    let dir = tempfile::Builder::new()
+        .prefix("retained-text-")
+        .tempdir_in(base)
+        .unwrap();
+    let space = |extra: u64| {
+        let available = fs4::available_space(dir.path()).unwrap();
+        assert!(
+            available >= 8 * GIB + extra,
+            "reserve guard: {available} remaining, {extra} required beyond reserve"
+        );
+        available
+    };
+    let initial = space(2 * GIB + (384 << 20));
+    let state = dir.path().join("store");
+    let mut e = Engine::initialize(&state, Limits::default()).unwrap();
+    e.register_source(SourceId(1), 1).unwrap();
+    e.register_tag(TagDefinition {
+        id: TagId(1),
+        source: SourceId(1),
+        kind: ValueKind::Text,
+    })
+    .unwrap();
+    let mut seed = 0x9E3779B97F4A7C15u64;
+    let mut next = 0;
+    let mut last = None;
+    let start = Instant::now();
+    loop {
+        space(128 << 20);
+        for _ in 0..2 {
+            let mut rows = batch(next, 255);
+            for row in &mut rows.events {
+                let mut bytes = vec![0u8; 16384];
+                for chunk in bytes.chunks_exact_mut(8) {
+                    seed ^= seed << 13;
+                    seed ^= seed >> 7;
+                    seed ^= seed << 17;
+                    let ascii = ((seed & 0x3f3f3f3f3f3f3f3f) + 0x3030303030303030).to_le_bytes();
+                    chunk.copy_from_slice(&ascii);
+                }
+                row.value = Some(Value::Text(String::from_utf8(bytes).unwrap()));
+            }
+            last = rows.events.last().cloned();
+            e.ingest(rows).unwrap();
+            next += 255;
+        }
+        let plan = e.plan_background_archive().unwrap().unwrap();
+        e.publish_archive(plan.prepare().unwrap()).unwrap();
+        let stats = e.storage_status().unwrap();
+        if stats.active_segments % 25 == 0 {
+            eprintln!(
+                "checkpoint {} bytes {} free {}",
+                stats.active_segments,
+                stats.active_archive_bytes,
+                space(128 << 20)
+            );
+        }
+        assert!(stats.active_segments < 250);
+        if stats.active_archive_bytes as u64 > GIB + (24 << 20) {
+            break;
+        }
+    }
+    let before = e.storage_status().unwrap();
+    let available = space(before.active_archive_bytes as u64 + (256 << 20));
+    eprintln!(
+        "input_rows={next} files={} bytes={} initial_free={initial} available={available} elapsed_ms={}",
+        before.active_segments,
+        before.active_archive_bytes,
+        start.elapsed().as_millis()
+    );
+    let start = Instant::now();
+    let report = e.compact_segments().unwrap().unwrap();
+    assert_eq!(report.rows, next as usize);
+    let path = state.join("archive/1970/01/1970-01-01-text.parquet");
+    let retained = std::fs::metadata(&path).unwrap().len();
+    let trough = space(64 << 20);
+    assert!(retained > GIB);
+    let groups = ParquetRecordBatchReaderBuilder::try_new(File::open(&path).unwrap())
+        .unwrap()
+        .metadata()
+        .num_row_groups();
+    eprintln!(
+        "retained_bytes={retained} groups={groups} consolidation_ms={} available_after={trough}",
+        start.elapsed().as_millis()
+    );
+    while e.collect_retired().unwrap() > 0 {}
+    drop(e);
+    let start = Instant::now();
+    let mut e = Engine::open(&state, Limits::default()).unwrap();
+    assert_eq!(e.storage_status().unwrap().archived_rows, next);
+    let restore_ms = start.elapsed().as_millis();
+    let event = last.unwrap();
+    let start = Instant::now();
+    assert!(
+        e.ingest(Batch {
+            source: SourceId(1),
+            epoch: 1,
+            events: vec![event.clone()]
+        })
+        .unwrap()[0]
+            .replayed
+    );
+    let probe_ms = start.elapsed().as_millis();
+    let start = Instant::now();
+    let rows = e
+        .raw(
+            TagId(1),
+            TimeRange {
+                start_ns: next - 1,
+                end_ns: Some(next),
+            },
+            1,
+        )
+        .unwrap();
+    assert_eq!(rows[0].event, event);
+    eprintln!(
+        "reopen_ms={restore_ms} selective_retry_ms={probe_ms} raw_ms={} available_end={}",
+        start.elapsed().as_millis(),
+        space(0)
+    );
+}

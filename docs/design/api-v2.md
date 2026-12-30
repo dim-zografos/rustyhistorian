@@ -31,7 +31,7 @@ Check with `rustyhistorian check-config <config.json>` and start with `rustyhist
 | POST /v2/ingest | collector for batch source | Original process batch, real time or late within retention. |
 | POST /v2/ingest/live | collector for sample source | One ordered delivery with the configured live recording policy. |
 | POST /v2/history/write | history_editor for batch source | Tagged operation import_original or correct. Actor comes from the authenticated certificate fingerprint. |
-| POST /v2/history/query | reader for tag | raw page, multi_raw, compare, first, latest endpoint, aggregate, interpolated or time_weighted. Optional version original or latest, default latest. |
+| POST /v2/history/query | reader for tag | raw page, multi_raw, compare, first, latest endpoint, aggregate, intervals, interpolated or time_weighted. Optional version original or latest, default latest. |
 | GET /v2/history/frontier | history_editor | Read expected_sequence as a decimal string before preparing an edit. |
 | GET /v2/operations/status | operator | Read load, counters, maintenance and storage including committed_sequence. |
 | POST /v2/operations/backup | backup | One pinned catalogue, native WAL, witness and segment cut. |
@@ -100,6 +100,21 @@ Send the JSON body to `POST /v2/history/query`. Example for an ORIGINAL comparis
 All requested tags must be permitted for the reader. Supply 1–4 distinct identifiers. Receive `{"series":[[...],[...]]}` in tag order, including empty arrays. Capture the selected version and all tag snapshots under one engine lock. Execute after releasing the lock, serially with one deadline and shared result and file budgets. Reserve one snapshot permit per tag from the four available. Combined row allowance is 4,096 and combined event payload allowance is 8 MiB. If any limit fails the entire request fails. Narrow the interval or use single-tag raw pagination. Separate requests can observe different cuts.
 
 Single-tag modes use `"tag":"8"` instead of tags. Raw accepts `max_rows` and an optional opaque `after`, returning rows and next. First and latest return observation or null. Aggregate accepts `max_samples` and returns quality counts, extrema and arithmetic average over eligible samples. The endpoint mode latest and the historical version latest are independent. In wire responses the absence of operation means process. For an import operation.kind is import. Corrections expose kind revision, actor, reason, last_ns and rows. The position sequence orders revisions. See [local protocol](foreground.md) for trusted local access.
+
+## Numeric intervals
+
+Use a reader authorized for the tag. Send the request to `POST /v2/history/query`. This example returns up to six ten-second intervals.
+
+```json
+{"mode":"intervals","tag":"8","range":{"start_ns":"1735689600000000000","end_ns":"1735689660000000000"},"width_ns":"10000000000","version":"original"}
+```
+
+The response contains a `buckets` array with exactly one entry for each requested interval, including gaps. Each bucket starts at the query start plus an integer multiple of the positive width. The exclusive end is clamped to the requested end. Both bounds are required. The server rejects more than 1,024 buckets and enforces the response byte limit, deadline and revision limits before returning any result.
+
+- The version defaults to LATEST. A single pinned cut covers the whole request. At tied timestamps the native commit position orders first and last. Both are full observations, including bad and missing-value events.
+- `count`, `good`, `uncertain`, `bad` and `unknown` are decimal strings. They measure sample coverage. A gap has count zero. No assumptions about time coverage or interpolation are made.
+- `minimum` and `maximum` retain the earliest good observation at the extremum. `average` is the arithmetic mean of good numeric observations using exact accumulation and one binary64 rounding. With no good input all three fields are null.
+- `status` is `missing` for no observations, `invalid` for observations without any good values, `partial` for mixed eligibility, and `valid` for only good observations. Raw retrieval remains available for exact samples.
 
 ## Comparing and calculating
 

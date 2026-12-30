@@ -109,6 +109,13 @@ try {
   const other = Array.from({length:59},(_,j)=>event(j+1,
     Number((5.2+0.12*Math.sin(j/5)+0.04*Math.sin(j/2)+(j>=19&&j<27?0.35:0)).toFixed(3))));
   await api('collector','ingest',batch(other.reverse()));
+  const intervals={mode:'intervals',tag:'8',range:compare.range,width_ns:'10000000000',version:'original'};
+  const {buckets}=await api('reader','history/query',intervals);
+  assert.equal(buckets.length,6);
+  assert(buckets.every(b=>b.good==='10' && b.count==='10' && b.status==='valid'));
+  assert.equal(buckets[0].first.event.event_id,'line-8-0');
+  assert.equal(buckets[5].last.event.event_id,'line-8-59');
+  await api('reader','history/query',{...intervals,tag:'9'},403);
   const point = await api('reader','history/query',{mode:'first',version:'original',tag:'8',range:compare.range});
   assert.deepEqual(point.observation.event,first.events[0]);
   console.log('First ORIGINAL',point.observation.event);

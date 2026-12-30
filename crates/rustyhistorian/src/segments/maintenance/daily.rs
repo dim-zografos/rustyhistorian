@@ -75,7 +75,7 @@ impl Output {
         self.rows
             .sort_unstable_by_key(|r| (r.event.tag, r.event.event_time.unix_nanos, r.position));
         let s = &mut self.segment;
-        let batch = columnar::archive_batch(journal::decode_kind(s.kind)?, &self.rows)?;
+        let batch = columnar::batch(journal::decode_kind(s.kind)?, &self.rows)?;
         let margin = (batch.get_array_memory_size() as u64)
             .saturating_mul(2)
             .saturating_add((self.writer.flushed_row_groups().len() as u64 + 1) * 32768)
@@ -140,7 +140,8 @@ pub(super) fn rewrite(
         max_sequence: 0,
         rows: 0,
     };
-    let empty = columnar::archive_batch(journal::decode_kind(first.kind)?, &[])?;
+    // A later group can contain imports or corrections even after a process-only prefix.
+    let empty = columnar::batch(journal::decode_kind(first.kind)?, &[])?;
     let writer = ArrowWriter::try_new(file, empty.schema(), Some(encoding(&empty)?))?;
     let mut output = Output {
         writer,

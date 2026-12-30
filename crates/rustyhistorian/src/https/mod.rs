@@ -909,6 +909,28 @@ async fn query(
                     missing_ns: wire::Decimal(result.missing_ns),
                 }
             }
+            Query::Intervals {
+                tag,
+                range,
+                width_ns,
+                version,
+            } => {
+                let snapshot = api.query_snapshot(&control, |engine| {
+                    engine.interval_snapshot_with(
+                        rustyhistorian::TagId(tag.0),
+                        range.into(),
+                        width_ns.0,
+                        version,
+                        &control,
+                    )
+                })?;
+                let buckets = snapshot
+                    .execute_with(control.clone())?
+                    .into_iter()
+                    .map(Into::into)
+                    .collect();
+                QueryResponse::Intervals { buckets }
+            }
             Query::Aggregate {
                 tag,
                 range,

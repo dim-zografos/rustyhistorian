@@ -114,6 +114,13 @@ pub(crate) enum Request {
         #[serde(default)]
         version: HistoryVersion,
     },
+    Intervals {
+        tag: TagId,
+        range: TimeRange,
+        width_ns: i64,
+        #[serde(default)]
+        version: HistoryVersion,
+    },
     Aggregate {
         tag: TagId,
         range: TimeRange,
@@ -298,6 +305,8 @@ pub(crate) fn serve(
                     .time_weighted_snapshot(tag, range, max_hold_ns, max_samples, version)
                     .and_then(|s| s.execute()),
             )?,
+            Ok(Request::Intervals{tag,range,width_ns,version})=>respond(&mut output,
+                engine.interval_snapshot(tag,range,width_ns,version).and_then(|s|s.execute()))?,
             Ok(Request::Aggregate {
                 tag,
                 range,

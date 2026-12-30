@@ -47,6 +47,8 @@ Startup and maintenance subtract the period from the current UTC clock. Calendar
 
 Retention advances a logical event-time fence. A successful write can subsequently expire. Requests before that fence are rejected, including a retry after expiry. Retain external receipts independently when operational records require them. Increasing the configured duration cannot bring expired data back. Schedule a verified backup before shortening it.
 
+The local candidate consolidates on a fixed [UTC calendar](adr/0042-daily-archive.md). Allow local hard links within one state volume. Checkpoints may precede the final calendar name. Query the service for the current cut. Never copy a single calendar link as a backup. The immutable generation and the calendar entry share storage, so deduplicate hard links when measuring disk use.
+
 Physical removal can lag behind visibility. Compaction writes a replacement while readers or backups may hold prior files. Never remove individual segments, witness records, catalogue sidecars or WAL files manually. Track both the unarchived queue and rows waiting for expiry.
 
 ## Storage sizing

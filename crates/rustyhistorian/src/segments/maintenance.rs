@@ -649,3 +649,28 @@ fn negative_index_is_bounded_and_cannot_exclude_a_retained_coordinate() {
     assert!(!index.excludes(&input.digest, &miss));
     assert_eq!(index.entries.len(), IDENTITY_CACHE_FILES);
 }
+
+pub(crate) fn visit_interval(
+    root: &Path,
+    db: &Connection,
+    kind: crate::ValueKind,
+    bounds: Bounds,
+    control: &crate::QueryControl,
+    mut visit: impl FnMut(&Measurement) -> Result<(), Error>,
+) -> Result<(), Error> {
+    let mut statement=db.prepare("SELECT name FROM segments WHERE kind=?1 AND max_ns>=?2 AND min_ns<=?3 AND min_tag<=?4 AND max_tag>=?4")?;
+    let directory = root.join(DIR_NAME);
+    let mut names = statement.query((journal::kind_code(kind), bounds.0, bounds.1, bounds.2))?;
+    while let Some(row) = names.next()? {
+        control.check()?;
+        let input = Input::get(db, row.get(0)?)?;
+        input.visit(&directory, Some((db, bounds)), |rows| {
+            control.check()?;
+            for row in rows {
+                visit(&row)?;
+            }
+            Ok(())
+        })?;
+    }
+    Ok(())
+}

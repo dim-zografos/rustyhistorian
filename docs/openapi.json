@@ -1479,6 +1479,58 @@
             "additionalProperties": false,
             "properties": {
               "mode": {
+                "const": "intervals"
+              },
+              "tag": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "description": "Positive signed 64-bit identifier"
+              },
+              "range": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "start_ns": {
+                    "type": "string",
+                    "pattern": "^(0|-?[1-9][0-9]{0,18})$",
+                    "description": "Signed 64-bit decimal"
+                  },
+                  "end_ns": {
+                    "type": "string",
+                    "pattern": "^(0|-?[1-9][0-9]{0,18})$",
+                    "description": "Signed 64-bit decimal"
+                  }
+                },
+                "required": [
+                  "start_ns",
+                  "end_ns"
+                ]
+              },
+              "width_ns": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "description": "Positive signed 64-bit identifier"
+              },
+              "version": {
+                "enum": [
+                  "original",
+                  "latest"
+                ],
+                "default": "latest"
+              }
+            },
+            "required": [
+              "mode",
+              "tag",
+              "range",
+              "width_ns"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "mode": {
                 "const": "first"
               },
               "tag": {
@@ -1653,8 +1705,131 @@
           }
         ]
       },
+      "Interval": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "range": {
+            "$ref": "#/components/schemas/Range"
+          },
+          "status": {
+            "enum": [
+              "valid",
+              "partial",
+              "missing",
+              "invalid"
+            ]
+          },
+          "count": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,19})$",
+            "description": "Unsigned decimal"
+          },
+          "good": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,19})$",
+            "description": "Unsigned decimal"
+          },
+          "uncertain": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,19})$",
+            "description": "Unsigned decimal"
+          },
+          "bad": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,19})$",
+            "description": "Unsigned decimal"
+          },
+          "unknown": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,19})$",
+            "description": "Unsigned decimal"
+          },
+          "first": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Observation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Observation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minimum": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Observation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "maximum": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Observation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "average": {
+            "oneOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "range",
+          "status",
+          "count",
+          "good",
+          "uncertain",
+          "bad",
+          "unknown",
+          "first",
+          "last",
+          "minimum",
+          "maximum",
+          "average"
+        ]
+      },
       "History": {
         "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "buckets": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Interval"
+                },
+                "minItems": 1,
+                "maxItems": 1024
+              }
+            },
+            "required": [
+              "buckets"
+            ]
+          },
           {
             "type": "object",
             "additionalProperties": false,

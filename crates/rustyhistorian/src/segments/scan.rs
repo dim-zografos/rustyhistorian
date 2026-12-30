@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 // Keep one lookahead key for safe early termination across equal timestamps.
 pub(super) const WINDOW: usize = 64;
 
-pub(super) fn read_cut(root: &Path, writer: &Connection) -> Result<Connection, Error> {
+pub(crate) fn read_cut(root: &Path, writer: &Connection) -> Result<Connection, Error> {
     let reader = Connection::open_with_flags(
         root.join(journal::FILE_NAME),
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NOFOLLOW,

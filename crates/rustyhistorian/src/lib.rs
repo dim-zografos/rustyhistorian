@@ -14,6 +14,8 @@ mod engine;
 mod error;
 mod filesystem;
 pub mod ingest_v2;
+mod interval;
+pub use interval::{Interval, IntervalSnapshot};
 mod journal;
 mod lifetime;
 mod measurement_journal;
