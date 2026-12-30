@@ -12,7 +12,7 @@ The operator can prepare an explicit three-field retention draft. A host adminis
 
 On launch, read the current user's trusted local profile or an explicit file override. Never discover profiles by searching the working directory. Opening a profile performs a read. No certificate is provisioned implicitly. The primary identity determines the landing page. An optional list of distinct roles supplies additional key pairs with the same port and CA. Opening a destination selects its own identity without granting or combining permissions on the server. An operator snapshot supplies service details in Settings when available. Health alone cannot establish role authorization.
 
-Changing profiles waits for the current action to finish and drops client handles, responses, drafts, filters and navigation history. The service has no lasting desktop session to disconnect. Closing a window may leave a submitted operation with an unknown outcome. Inspect the service before repeating a change.
+Changing profiles waits for the current action to finish and drops client handles, responses, drafts, filters and text edit history. The service has no lasting desktop session to disconnect. Closing a window may leave a submitted operation with an unknown outcome. Inspect the service before repeating a change.
 
 ## Technology
 

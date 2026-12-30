@@ -93,14 +93,12 @@ pub enum Icon {
     Refresh,
     Plus,
     Menu,
-    Back,
-    Next,
+    Profile,
     Close,
     Min,
     Max,
     Check,
     Edit,
-    Chevron,
     Info,
     Grid,
     Key,
@@ -212,12 +210,19 @@ pub fn icon(p: &Painter, center: Pos2, i: Icon, c: Color32) {
             rect(-7., -6., 14., 12.);
             path(&[(-2., -5.), (-2., 5.)]);
         }
-        Back | Next => {
-            let k = if matches!(i, Next) { 1. } else { -1. };
-            path(&[(-6. * k, 0.), (6. * k, 0.)]);
-            path(&[(k, -5.), (6. * k, 0.), (k, 5.)]);
+        Profile => {
+            circle(0., -3.5, 3.3);
+            path(&[
+                (-6., 7.),
+                (-6., 5.),
+                (-5., 3.),
+                (-3., 2.),
+                (3., 2.),
+                (5., 3.),
+                (6., 5.),
+                (6., 7.),
+            ]);
         }
-        Chevron => path(&[(-2., -4.), (2., 0.), (-2., 4.)]),
         Close => {
             path(&[(-5., -5.), (5., 5.)]);
             path(&[(-5., 5.), (5., -5.)]);

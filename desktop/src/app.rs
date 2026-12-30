@@ -84,8 +84,6 @@ pub struct Console {
     clients: Option<Identities>,
     pending: Option<mpsc::Receiver<Reply>>,
     page: Page,
-    back: Vec<Page>,
-    forward: Vec<Page>,
     collapsed: bool,
     message: String,
     error: String,
@@ -140,11 +138,6 @@ impl Console {
             Some(role) => self.has(role),
             None => page == Page::Settings && self.clients.is_some(),
         }
-    }
-    fn home(&self) -> Page {
-        self.clients
-            .as_ref()
-            .map_or(Page::Setup, |clients| Page::home(clients[0].role))
     }
     fn change_profile(&mut self, ctx: &Context) {
         if self.pending.is_none() {
@@ -286,14 +279,6 @@ impl Console {
         if self.pending.is_some() || !self.allowed(next) || next == self.page {
             return;
         }
-        if self.back.len() >= 32 {
-            self.back.remove(0);
-        }
-        self.back.push(self.page);
-        self.forward.clear();
-        self.open(next);
-    }
-    fn open(&mut self, next: Page) {
         let keep_filter = self.page == Page::Sources && next == Page::Tags;
         self.page = next;
         if !keep_filter {
@@ -474,7 +459,6 @@ fn profile_change_forgets_prior_measurements_and_drafts() {
         draft: Some(Draft::default()),
         backup: "weekly".into(),
         filter: "private".into(),
-        back: vec![Page::Storage],
         ..Console::default()
     };
     let ctx = Context::default();
@@ -487,5 +471,5 @@ fn profile_change_forgets_prior_measurements_and_drafts() {
     assert!(
         app.data.is_null() && app.status.is_null() && app.draft.is_none() && app.backup.is_empty()
     );
-    assert!(app.filter.is_empty() && app.back.is_empty() && app.clients.is_none());
+    assert!(app.filter.is_empty() && app.clients.is_none());
 }

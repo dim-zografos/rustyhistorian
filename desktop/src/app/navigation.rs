@@ -19,17 +19,33 @@ fn maximize(ctx: &Context) {
     ctx.send_viewport_cmd(ViewportCommand::Maximized(!max));
 }
 
-fn window_controls(ui: &mut Ui, r: Rect) {
-    let drag = Rect::from_min_max(
-        pos2(r.left() + 248., r.top()),
-        pos2(r.right() - 145., r.bottom()),
-    );
-    let response = ui.interact(drag, ui.scope_id().with("drag"), Sense::click_and_drag());
-    if response.double_clicked() {
-        maximize(ui.ctx());
+fn header_button(ui: &mut Ui, r: Rect, kind: Icon, title: &str) -> bool {
+    let response = ui.interact(r, ui.scope_id().with(title), Sense::click());
+    response
+        .widget_info(|| WidgetInfo::labeled(eframe::egui::Role::Button, ui.is_enabled(), title));
+    let active = response.hovered() || response.has_focus();
+    if active {
+        ui.painter().rect_filled(r, 6, LINE);
     }
-    if response.drag_started() {
-        ui.ctx().send_viewport_cmd(ViewportCommand::StartDrag);
+    icon(
+        ui.painter(),
+        r.center(),
+        kind,
+        if active { TEXT } else { DIM },
+    );
+    response.on_hover_text(title).clicked()
+}
+
+fn window_controls(ui: &mut Ui, r: Rect, drag: Rect) {
+    let brand = Rect::from_min_size(r.min, vec2(165., r.height()));
+    for (part, area) in [("brand", brand), ("title", drag)] {
+        let response = ui.interact(area, ui.scope_id().with(part), Sense::click_and_drag());
+        if response.double_clicked() {
+            maximize(ui.ctx());
+        }
+        if response.drag_started() {
+            ui.ctx().send_viewport_cmd(ViewportCommand::StartDrag);
+        }
     }
     for (n, (button, title)) in [
         (Icon::Close, "Close window"),
@@ -179,137 +195,155 @@ impl Console {
 
     fn header(&mut self, ui: &mut Ui) {
         let area = ui.max_rect();
-        window_controls(ui, area);
         let y = area.center().y;
-        let menu = Rect::from_center_size(pos2(area.left() + 22., y), vec2(32., 28.));
-        let resp = ui.interact(menu, ui.scope_id().with("side"), Sense::click());
-        if resp.hovered() {
-            ui.painter().rect_filled(menu, 5, LINE);
-        }
-        icon(ui.painter(), menu.center(), Icon::Menu, TEXT);
-        if resp.on_hover_text("Toggle navigation").clicked() {
-            self.collapsed = !self.collapsed;
-        }
-        let tab = Rect::from_min_size(
-            pos2(area.left() + 44., area.top() + 4.),
-            vec2(197., area.height() - 4.),
+        let searchable = matches!(self.page, Page::Tags | Page::Sources);
+        let refresh = matches!(
+            self.page,
+            Page::Overview | Page::Tags | Page::Sources | Page::Storage | Page::Settings
         );
-        ui.painter()
-            .rect_filled(tab, 7, Color32::from_white_alpha(17));
-        ui.painter()
-            .rect_stroke(tab, 7, Stroke::new(1., LINE), StrokeKind::Inside);
-        icon(
-            ui.painter(),
-            tab.left_center() + vec2(19., 0.),
-            self.page.icon(),
-            ACCENT,
-        );
-        label(
-            ui.painter(),
-            tab.left_center() + vec2(36., 0.),
-            self.page.title(),
-            TEXT,
-            14.,
-        );
-        let mark = area.center() - vec2(59., 0.);
+        let role = self.current_role();
+        let edge = area.right() - 148.;
+        let mut x = edge;
+        let mut slot = |width: f32| {
+            let rect = Rect::from_center_size(pos2(x - width / 2., y), vec2(width, 32.));
+            x -= width + 10.;
+            rect
+        };
+        let profile = role.map(|r| (r, slot(if r == Role::TagAdmin { 181. } else { 125. })));
+        let reload = refresh.then(|| slot(32.));
+        let search = searchable.then(|| slot((area.width() - 716.).clamp(208., 272.)));
+        let drag = Rect::from_min_max(pos2(area.left() + 211., area.top()), pos2(x, area.bottom()));
+        window_controls(ui, area, drag);
+
+        let p = ui.painter();
+        let mark = area.left_center() + vec2(16., 0.);
         for (idx, color) in [TEXT, Color32::from_rgb(255, 96, 46), TEXT]
             .into_iter()
             .enumerate()
         {
-            let points = (0..=24)
+            let points = (0..=32)
                 .map(|i| {
-                    let t = i as f32 / 24.;
+                    let t = i as f32 / 32.;
                     mark + vec2(
-                        t * 17.,
-                        idx as f32 * 6. - 6. + (t * std::f32::consts::TAU).sin() * 1.3,
+                        t * 23.,
+                        idx as f32 * 7.5 - 7.5 + (t * std::f32::consts::TAU).sin() * 1.75,
                     )
                 })
                 .collect();
-            ui.painter()
-                .add(Shape::line(points, Stroke::new(2.6, color)));
+            p.add(Shape::line(points, Stroke::new(3.4, color)));
         }
-        label(
-            ui.painter(),
-            mark + vec2(26., 0.),
-            "RustyHistorian",
-            DIM,
-            14.,
+        label(p, mark + vec2(34., 0.), "RustyHistorian", TEXT, 17.);
+        p.vline(
+            area.left() + 212.,
+            y - 11. ..=y + 11.,
+            Stroke::new(1., LINE),
         );
+        label(
+            p,
+            area.left_center() + vec2(225., 0.),
+            "Administration",
+            DIM,
+            15.,
+        );
+        if role.is_some() {
+            p.vline(edge + 6., y - 11. ..=y + 11., Stroke::new(1., LINE));
+        }
+        let menu = Rect::from_center_size(area.left_center() + vec2(185., 0.), vec2(30., 32.));
+        if header_button(ui, menu, Icon::Menu, "Toggle navigation") {
+            self.collapsed = !self.collapsed;
+        }
+
+        if self.pending.is_some() {
+            ui.disable();
+        }
+        if let Some((role, button)) = profile {
+            let resp = ui.interact(button, ui.scope_id().with("profile"), Sense::click());
+            resp.widget_info(|| {
+                WidgetInfo::labeled(eframe::egui::Role::Button, ui.is_enabled(), "Profile")
+            });
+            if resp.hovered() || resp.has_focus() {
+                ui.painter().rect_filled(button, 7, LINE);
+            }
+            let start = button.left_center();
+            icon(ui.painter(), start + vec2(17., 0.), Icon::Profile, ACCENT);
+            label(ui.painter(), start + vec2(35., 0.), role.title(), TEXT, 14.);
+            let tip = button.right_center() - vec2(15., 0.);
+            ui.painter().line(
+                vec![
+                    tip + vec2(-4., -2.),
+                    tip + vec2(0., 2.),
+                    tip + vec2(4., -2.),
+                ],
+                Stroke::new(1.4, DIM),
+            );
+            Popup::menu(&resp).show(|ui| {
+                if let Some(all) = &self.clients {
+                    ui.label(format!("127.0.0.1:{}", all[0].port));
+                }
+                ui.separator();
+                if ui.button("Settings").clicked() {
+                    self.visit(Page::Settings);
+                    ui.close();
+                }
+                if ui.button("Change profile…").clicked() {
+                    self.change_profile(ui.ctx());
+                    ui.close();
+                }
+            });
+        }
+        if let Some(r) = reload
+            && header_button(ui, r, Icon::Refresh, "Refresh service data")
+        {
+            self.refresh();
+        }
+        if let Some(r) = search {
+            self.header_search(ui, r);
+        }
     }
 
-    fn toolbar(&mut self, ui: &mut Ui) {
-        ui.horizontal_centered(|ui| {
-            ui.spacing_mut().item_spacing.x = 6.;
-            ui.add_enabled_ui(!self.back.is_empty(), |ui| {
-                if tool(ui, Icon::Back, "Back")
-                    && let Some(p) = self.back.pop()
-                {
-                    self.forward.push(self.page);
-                    self.open(p);
-                }
-            });
-            ui.add_enabled_ui(!self.forward.is_empty(), |ui| {
-                if tool(ui, Icon::Next, "Forward")
-                    && let Some(p) = self.forward.pop()
-                {
-                    self.back.push(self.page);
-                    self.open(p);
-                }
-            });
-            if !matches!(self.page, Page::Backup | Page::History | Page::Setup)
-                && tool(ui, Icon::Refresh, "Refresh service data")
-            {
-                self.refresh();
-            }
-            let searchable = matches!(self.page, Page::Tags | Page::Sources);
-            let width = ui.available_width() - if searchable { 302. } else { 68. };
-            Frame::new()
-                .corner_radius(17)
-                .inner_margin(Margin::symmetric(13, 1))
-                .fill(Color32::from_black_alpha(30))
-                .stroke(Stroke::new(1., LINE))
-                .show(ui, |ui| {
-                    ui.set_width((width - 28.).max(200.));
-                    ui.horizontal(|ui| {
-                        if tool(ui, Icon::Home, "Start page") {
-                            self.visit(self.home());
-                        }
-                        glyph(ui, Icon::Chevron, DIM);
-                        ui.label("Local historian");
-                        glyph(ui, Icon::Chevron, DIM);
-                        ui.strong(self.page.title());
-                    });
-                });
-            if searchable {
-                let r = ui.add(
-                    TextEdit::singleline(&mut self.filter)
-                        .desired_width(181.)
-                        .hint_text("Search tag names"),
-                );
-                if tool(ui, Icon::Search, "Search by name")
-                    || (r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)))
-                {
-                    self.tags.reset();
-                    self.refresh();
-                }
-            }
-            ui.menu_button("Profile", |ui| {
-                if let Some(clients) = &self.clients {
-                    ui.label(format!("127.0.0.1:{}", clients[0].port));
-                    ui.separator();
-                    if ui.button("Settings").clicked() {
-                        self.visit(Page::Settings);
-                        ui.close();
-                    }
-                    if ui.button("Change profile…").clicked() {
-                        self.change_profile(ui.ctx());
-                        ui.close();
-                    }
+    fn header_search(&mut self, ui: &mut Ui, area: Rect) {
+        let id = Id::unique("header search");
+        let p = ui.painter();
+        p.rect_filled(area, 7, Color32::from_black_alpha(52));
+        p.rect_stroke(
+            area,
+            7,
+            Stroke::new(
+                1.,
+                if ui.memory(|m| m.has_focus(id)) {
+                    ACCENT
                 } else {
-                    ui.label("Choose a local profile");
-                }
-            });
-        });
+                    LINE
+                },
+            ),
+            StrokeKind::Inside,
+        );
+        let action = Rect::from_center_size(area.left_center() + vec2(16., 0.), vec2(30., 30.));
+        let search = header_button(ui, action, Icon::Search, "Search by name");
+        let edit = Rect::from_min_max(area.min + vec2(32., 2.), area.max - vec2(28., 2.));
+        let response = ui.put(
+            edit,
+            TextEdit::singleline(&mut self.filter)
+                .id(id)
+                .frame(Frame::NONE)
+                .align(Align2::LEFT_CENTER)
+                .desired_width(edit.width())
+                .hint_text("Search tag names"),
+        );
+        let clear = !self.filter.is_empty()
+            && header_button(
+                ui,
+                action.translate(vec2(area.width() - 32., 0.)),
+                Icon::Close,
+                "Clear search",
+            );
+        if clear {
+            self.filter.clear();
+        }
+        if clear || search || (response.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter))) {
+            self.tags.reset();
+            self.refresh();
+        }
     }
 
     fn footer(&self, ui: &mut Ui) {
@@ -363,22 +397,16 @@ impl Console {
         let (w, h) = (r.width(), r.height());
         let left = if self.collapsed { 4. } else { 212. };
         let busy = self.pending.is_some();
-        region(ui, at(0., 0., w, 37.), "header", |ui| self.header(ui));
-        region(ui, at(5., 40., w - 14., 42.), "toolbar", |ui| {
-            if busy {
-                ui.disable();
-            }
-            self.toolbar(ui);
-        });
+        region(ui, at(0., 0., w, 52.), "header", |ui| self.header(ui));
         if !self.collapsed {
-            region(ui, at(4., 86., left - 13., h - 88.), "sidebar", |ui| {
+            region(ui, at(4., 56., left - 13., h - 58.), "sidebar", |ui| {
                 if busy {
                     ui.disable();
                 }
                 self.sidebar(ui);
             });
         }
-        let main = at(left, 86., w - left - 3., h - 89.);
+        let main = at(left, 56., w - left - 3., h - 59.);
         ui.painter()
             .rect_filled(main, 8, Color32::from_black_alpha(64));
         ui.painter()
@@ -405,4 +433,93 @@ impl Console {
         );
         resize_edges(ui, full);
     }
+}
+
+#[test]
+fn single_title_strip_keeps_search_contextual_at_minimum_width() {
+    for page in [Page::Tags, Page::Sources, Page::Storage, Page::Setup] {
+        let ctx = Context::default();
+        theme(&ctx);
+        let mut console = Console {
+            page,
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(
+            RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(934., 530.))),
+                ..Default::default()
+            },
+            |ui| console.layout(ui),
+        );
+        output.textures_delta.clear();
+        let words: Vec<_> = output
+            .shapes
+            .iter()
+            .filter_map(|s| match &s.shape {
+                Shape::Text(t) if t.pos.y < 86. => Some(t.galley.text()),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            words.contains(&"RustyHistorian") && words.contains(&"Administration"),
+            "{words:?}"
+        );
+        assert!(!words.contains(&"Local historian"));
+        let search = ctx.read_response(Id::unique("header search"));
+        assert_eq!(search.is_some(), matches!(page, Page::Tags | Page::Sources));
+        if let Some(r) = search {
+            assert!(
+                r.rect.width() >= 140. && r.rect.top() >= 0. && r.rect.bottom() < 60.,
+                "{:?}",
+                r.rect
+            );
+        }
+    }
+}
+
+#[test]
+fn title_bar_actions_do_not_navigate_or_drag_the_window() {
+    let ctx = Context::default();
+    theme(&ctx);
+    let mut console = Console {
+        page: Page::Tags,
+        filter: "Feed".into(),
+        ..Console::default()
+    };
+    let mut frame = |events: Vec<Event>| {
+        let mut output = ctx.run_ui(
+            RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(934., 530.))),
+                events,
+                ..Default::default()
+            },
+            |ui| console.layout(ui),
+        );
+        output.textures_delta.clear();
+        assert!(
+            !output
+                .viewport_output
+                .values()
+                .flat_map(|v| &v.commands)
+                .any(|c| matches!(c, ViewportCommand::StartDrag | ViewportCommand::Close))
+        );
+    };
+    frame(vec![]);
+    let field = ctx.read_response(Id::unique("header search")).unwrap().rect;
+    for pos in [pos2(field.right() + 12., field.center().y), pos2(190., 31.)] {
+        for pressed in [true, false] {
+            frame(vec![
+                Event::PointerMoved(pos),
+                Event::PointerButton {
+                    pos,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                },
+            ]);
+        }
+    }
+    assert!(console.filter.is_empty());
+    assert!(console.collapsed);
+    assert_eq!(console.page, Page::Tags);
 }
