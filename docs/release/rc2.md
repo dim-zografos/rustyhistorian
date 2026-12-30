@@ -21,6 +21,18 @@ The server build targets Windows 11, Windows Server 2022 and 2025, and Ubuntu 24
 | Inventory | `rustyhistorian-1.0.0-rc.2-windows-x86_64-sbom.cdx.json` | `rustyhistorian-1.0.0-rc.2-linux-x86_64-sbom.cdx.json` |
 | Provenance record | `rustyhistorian-1.0.0-rc.2-windows-x86_64-build.json` | `rustyhistorian-1.0.0-rc.2-linux-x86_64-build.json` |
 
+## Private Windows build
+
+The local Windows x86-64 **server** bundle at `dist/review-windows-854da53/` was built from `854da537fc4e96887490366cbe98645a43caec13`. The expanded payloads were checked locally, with no service installation. The four checksums cover the MSI, ZIP, CycloneDX inventory and private build record. This local build is unsigned. It has no published tag or external attestation.
+
+| File | Local SHA-256 |
+|---|---|
+| Server executable | `7866b1b0c613e3aecea0e08d4913788ed9319d9f3b3ebb96b539766e5406770b` |
+| Windows MSI | `2a36c3952e964822b9f78016429194b8f981c8c015e2f8f8c1f4e65aff305cb9` |
+| Windows ZIP | `ab1263e077d1dc063eb03593bf4d33089aeb4504e1bcf80a2c0be0d08d820924` |
+
+The [delivery screens and restoration fixtures](daily-validation.md#revised-expiry-scheduling-on-windows) cover the executable above. The short high-rate run exceeded the expiry growth criterion. Sustained qualification remains open. Keep this bundle private.
+
 ## Verification, rollback and limitations
 
 Follow the [installation and verification guide](INSTALL.md). Require a trusted checksum source. No Windows Authenticode signature is available. Use mutually authenticated TLS with source-specific collector access and separate read and tag administrator roles. Review the [security policy](../../SECURITY.md) before sharing any diagnostic information.

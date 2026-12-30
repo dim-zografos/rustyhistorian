@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "fixture": "calendar-history",
+  "started": "2026-12-30T19:54:02.671Z",
+  "binarySha256": "7866b1b0c613e3aecea0e08d4913788ed9319d9f3b3ebb96b539766e5406770b",
+  "host": {
+    "platform": "win32",
+    "release": "10.0.26300",
+    "cpu": "AMD Ryzen 5 5500U with Radeon Graphics         ",
+    "logicalCpus": 12,
+    "ram": 7896100864,
+    "node": "v26.15.1"
+  },
+  "backend": "native",
+  "types": [
+    "float",
+    "signed",
+    "unsigned",
+    "boolean",
+    "text"
+  ],
+  "frequency": "one monthly point per type plus unsigned skew and late backfill",
+  "retention": "disabled",
+  "timing": "one local control session, wall milliseconds including serialization, no warmup",
+  "ms": {
+    "monthlyFlush": 14242.68,
+    "skewFlush": 34.37,
+    "years1": 49.66,
+    "years5": 165.12,
+    "years10": 408.67,
+    "first": 175.92,
+    "latest": 156.47,
+    "lateCommit": 9.32,
+    "lateVisible": 314.5,
+    "lateFlush": 36.53,
+    "backup": 3335.62,
+    "restore": 3725.25,
+    "openRestored": 241.32,
+    "restore_float": 477.72,
+    "restore_signed": 346.2,
+    "restore_unsigned": 400.57,
+    "restore_boolean": 405.86,
+    "restore_text": 364.6
+  },
+  "observations": {
+    "years1": 12,
+    "years5": 60,
+    "years10": 120,
+    "lateVisible": 121,
+    "restore_float": 121,
+    "restore_signed": 120,
+    "restore_unsigned": 2168,
+    "restore_boolean": 120,
+    "restore_text": 120
+  },
+  "bytes": {
+    "beforeBackfill": 2928156,
+    "afterBackfill": 2932986,
+    "closedStore": 3166610
+  },
+  "segments": 602,
+  "retained": 2649,
+  "writerSamples": {
+    "samples": 15,
+    "peakWorkingSet": 29302784,
+    "cpuSecondsAtLastSample": 6.5625,
+    "processWriteTransferAtLastSample": 3823015
+  },
+  "reconciled": 2649,
+  "readerSamples": {
+    "samples": 1,
+    "peakWorkingSet": 26247168,
+    "cpuSecondsAtLastSample": 1.53125,
+    "processWriteTransferAtLastSample": 83451
+  }
+}

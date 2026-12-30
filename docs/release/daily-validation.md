@@ -51,3 +51,24 @@ node benchmarks/harness/verify-trial.mjs benchmarks/evidence/windows-rc2-9c2b55a
 ```
 
 The service enforced the cutoff but pending physical expiry peaked at 363,055 rows at 388.115 s, exceeding the 96,000 limit. At this peak 450 segments remained active and 82 were retired. The queue later recovered to 6,157 expired rows. When readers delayed file collection, the 32-file high-water mark suppressed extra work. Four 8,192-row passes could retire at most 32,768 ordinary rows/s before whole-file packing losses. From 303.450 to 324.634 seconds the reclaimed count advanced by 552,738, about 26,092 rows/s. See [the revised scheduling rule](../adr/0042-daily-archive.md). Keep the original thresholds for the next executable.
+
+## Revised expiry scheduling on Windows
+
+30 December 2026. Clean source `854da537fc4e96887490366cbe98645a43caec13`, release executable SHA-256 `7866b1b0c613e3aecea0e08d4913788ed9319d9f3b3ebb96b539766e5406770b`. Same host, compiler, power source and unfiltered reference configuration as the half hour above. The three fresh 90-second runs used native WAL, 1,000 tags, 15-second retention, loopback mTLS and backup at 45 seconds. Reproduce with `node scripts/qualify.mjs PATH_TO_EXE screen FRESH_LABEL OPENSSL_PATH` on an isolated volume. Set `RUSTYHISTORIAN_BENCHMARK_DIR` to an existing private root with at least 11 GiB free including the reserve.
+
+| Target and evidence | Attempts/s offered | Unique durable/s in window | Pending expiry mean change, rows |
+|---|---:|---:|---:|
+| [10,000](../../benchmarks/evidence/windows-rc2-854da53-screen-10k-2026-12-30.json) | 10,800 | 10,164.84 | +2,506.25 |
+| [20,000](../../benchmarks/evidence/windows-rc2-854da53-screen-20k-2026-12-30.json) | 21,400 | 20,146.10 | +3,422.50 |
+| [30,000](../../benchmarks/evidence/windows-rc2-854da53-screen-30k-2026-12-30.json) | 32,000 | 30,119.64 | +16,111.75 |
+
+All three passed the short delivery check. At 32,000 attempts/s the sender accounted for 2,711,250 unique durable observations and 168,750 duplicates inside the window. Scheduled ACK p50/p95/p99 were 53.61/71.46/93.27 ms. Online backup took 1.82 s and restore took 1.80 s. There were 85 raw, 84 latest and 84 aggregate successes with no failed queries. Each mode requires at least 100 observations for the latency gate and the minimum mixed window is 900 seconds.
+
+**Retention remains open.** At the highest rate the pending physical expiry peak was 39,557 rows (limit 96,000) and the last sample was 2,900. The mean of the last four samples exceeded the first four by 16,111.75 rows (limit 16,000). The first group started before the first full retention window elapsed. Preserve this failure and the original thresholds. The different observation durations rule out a direct comparison of peak backlog with the earlier half hour. A fresh `half` run and its independent audit are still required before `hour` on this executable. Use a separate label for each stage and keep builds and other tests idle through the audit.
+
+### Restored history on the packaged executable
+
+The extracted server had the same executable digest. The following single local control runs used synthetic source dates and disabled retention. Timings include serialization.
+
+- [Dense and sparse daily fixture](../../benchmarks/evidence/windows-rc2-854da53-daily-scale-2026-12-30.json). The 513-day test verified bucket results covering 262,657 observations before and after restore. A late point replaced the dense day in 1.96 s (838,707 to 841,915 bytes). Point lookup took 19.88 ms. The interval requests took 1.21 s before and 1.38 s after restore.
+- [Five-type calendar fixture](../../benchmarks/evidence/windows-rc2-854da53-calendar-history-2026-12-30.json). The 1-, 5- and 10-year float queries returned 12, 60 and 120 points in 49.66, 165.12 and 408.67 ms. Late backfill was visible before flush. Restore reconciled 2,649 observations including 2,048 extra unsigned points. Reproduce with `node benchmarks/calendar-history.mjs PATH_TO_EXE PRIVATE_DIRECTORY`. The 602 checkpoint segments in this fixture measure sparse history before daily consolidation.

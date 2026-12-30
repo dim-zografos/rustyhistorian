@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "fixture": "daily-scale",
+  "started": "2026-12-30T19:53:22.285Z",
+  "binarySha256": "7866b1b0c613e3aecea0e08d4913788ed9319d9f3b3ebb96b539766e5406770b",
+  "host": {
+    "platform": "win32",
+    "release": "10.0.26300",
+    "cpu": "AMD Ryzen 5 5500U with Radeon Graphics",
+    "logicalCpus": 12,
+    "ram": 7896100864,
+    "node": "v26.15.1"
+  },
+  "backend": "native",
+  "days": 513,
+  "dense": 262144,
+  "retention": "disabled",
+  "type": "unsigned",
+  "clock": "single wall measurement in ms, includes control protocol",
+  "ms": {
+    "denseCheckpoints": 7989.72,
+    "denseConsolidation": 2006.41,
+    "otherDays": 14943.52,
+    "lateReplacement": 1962.02,
+    "point": 19.88,
+    "intervals": 1208.34,
+    "backup": 3688.71,
+    "restore": 4435.61,
+    "reopenRestored": 970.81,
+    "restoredIntervals": 1384.29
+  },
+  "bytes": {
+    "beforeLate": 838707,
+    "overlap": 4188765,
+    "afterLate": 841915,
+    "active": 3345176,
+    "store": 3652528
+  },
+  "writerSampleCount": 27,
+  "peakWorkingSet": 31723520,
+  "reconciledByBucket": 262657
+}
