@@ -75,6 +75,15 @@ pub(super) async fn maintain_files(
                 api.diagnostics
                     .reclaimed_observations
                     .fetch_add(report.expired_rows as u64, Relaxed);
+                // An earlier reader may have finished while files were
+                // verified. Retry collection once at the base-pass boundary
+                // under a separate writer acquisition. Live pins still win.
+                if step + 1 == BASE_STEPS
+                    && retired >= RETIRED_HIGH_WATER
+                    && Instant::now() < deadline
+                {
+                    retired -= api.with_engine(|engine| engine.collect_retired())? as i64;
+                }
                 if !continue_reclaim(step + 1, retired, report) {
                     break;
                 }

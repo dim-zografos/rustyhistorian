@@ -39,6 +39,10 @@ pub(crate) fn plan_reclamation(
     let cutoff = retention::cutoff(db)?;
     let mut inputs = Vec::new();
     if background {
+        // Four base passes must make progress even when a read pin prevents
+        // physical cleanup and extra passes. Keep the 12-file limit and stream
+        // one batch at a time. A single larger daily generation stays atomic.
+        const GROUP_ROWS: i64 = 3 * crate::MAX_BATCH_ROWS as i64;
         let mut q = db
             .prepare("SELECT name FROM segments WHERE max_ns < ?1 ORDER BY min_ns,name LIMIT 12")?;
         let mut rows = q.query([cutoff])?;
@@ -46,7 +50,7 @@ pub(crate) fn plan_reclamation(
         while let Some(row) = rows.next()? {
             let input = Input::get(db, row.get(0)?)?;
             count = count.saturating_add(input.rows);
-            if count > 8192 && !inputs.is_empty() {
+            if count > GROUP_ROWS && !inputs.is_empty() {
                 break;
             }
             inputs.push(input);

@@ -66,6 +66,40 @@ fn ingest(engine: &mut Engine, events: Vec<NewEvent>) -> Result<Vec<Receipt>, Er
 }
 
 #[test]
+fn background_expiry_handles_three_full_checkpoints_while_a_reader_pins_old_files() {
+    let lab = tempfile::tempdir().unwrap();
+    let mut engine = setup(lab.path());
+    let group = rustyhistorian::MAX_BATCH_ROWS as i64;
+    for start in [0, group, group * 2, group * 3] {
+        let rows = (start..start + group)
+            .map(|n| sample(&format!("row-{n}"), n, Some(n as u64)))
+            .collect();
+        ingest(&mut engine, rows).unwrap();
+        engine.flush().unwrap();
+    }
+    let cut = engine.raw_snapshot(TAG, ALL, 20).unwrap();
+    let fence = 4 * group;
+    ingest(&mut engine, vec![sample("kept", fence, Some(99))]).unwrap();
+    engine.flush().unwrap();
+    engine.advance_retention(fence).unwrap();
+    let report = engine.reclaim_background().unwrap();
+    assert_eq!(report.expired_rows, 3 * group as usize);
+    assert_eq!(report.retired_segments, 3);
+    assert_eq!(engine.pending_expiration().unwrap(), group);
+    assert_eq!(engine.collect_retired().unwrap(), 0);
+    assert_eq!(cut.execute().unwrap().len(), 20);
+    assert_eq!(engine.collect_retired().unwrap(), 3);
+    drop(engine);
+    let mut engine = Engine::open(lab.path(), Limits::default()).unwrap();
+    assert_eq!(
+        engine.reclaim_background().unwrap().expired_rows,
+        group as usize
+    );
+    assert_eq!(engine.pending_expiration().unwrap(), 0);
+    assert!(ingest(&mut engine, vec![sample("kept", fence, Some(99))]).unwrap()[0].replayed);
+}
+
+#[test]
 fn retention_reclaims_a_complete_segment_before_rewriting_an_overlap() {
     let directory = tempfile::tempdir().unwrap();
     let mut engine = setup(directory.path());
