@@ -1,3 +1,5 @@
+<div align="center">
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/brand/wordmark-dark.svg">
   <img src="assets/brand/wordmark.svg" alt="RustyHistorian" width="370">
@@ -9,13 +11,30 @@
 [![HTTPS API v2 with mutual TLS](assets/badges/api.svg)](docs/design/api-v2.md)
 [![Apache-2.0](assets/badges/license.svg)](LICENSE)
 
-RustyHistorian records industrial measurements on a single machine. Each observation carries a source time, a reception time and quality information. An engineer can correct a faulty reading and still retrieve the original record. Collectors can safely retry retained measurements after a lost response.
+[Quick start](#quick-start) &nbsp;·&nbsp; [Downloads](#installation-and-downloads) &nbsp;·&nbsp; [Desktop tour](docs/desktop-preview.md) &nbsp;·&nbsp; [API](docs/design/api-v2.md) &nbsp;·&nbsp; [Documentation](docs/README.md)
 
-Use it to investigate a pressure excursion, reconcile a disconnected collector or compare a corrected production interval with the readings that arrived at the time. The server runs independently of the browser and any SCADA system.
+</div>
 
-[Quick start](#quick-start) · [Installation](#installation-and-downloads) · [Documentation](docs/README.md) · [API](docs/openapi.json) · [Release status](docs/release/qualification.md)
+RustyHistorian stores the history of industrial signals on a single Windows or Linux machine. Send it pressure readings, valve states, production counters or machine modes. Later, you can ask **what the instrument reported, when it happened and how the source rated its quality**.
 
-> **Unsigned pre-release.** Evaluate on isolated systems with synthetic data. Windows 11 service installation, physical durability and upgrade qualification remain open. Keep live plant data on a qualified system.
+The service runs independently of the administration console. A collector or application can write and query data over HTTPS without a cloud account or a SCADA installation.
+
+> **Available now** · [1.0.0-rc.1](https://github.com/dim-zografos/rustyhistorian/releases/tag/v1.0.0-rc.1) is an unsigned pre-release for isolated evaluation with synthetic data. The native desktop app shown below is an **unreleased RC2 preview**. RC1 includes the embedded console. [Qualification status](docs/release/qualification.md)
+
+[![RustyHistorian desktop preview showing boiler, cooling, feed and reactor tags with types, units and sources](docs/images/desktop-tags.png)](docs/desktop-preview.md)
+
+## What a historian records
+
+A **tag** identifies one signal over time. For a pump discharge pressure tag, a value of 5.2 bar is only part of the record.
+
+| Question | What the historian keeps |
+|---|---|
+| Did the pressure drop before the pump stopped? | Source timestamps with nanosecond precision and a separate reception time, so late arrivals can be placed in event order. |
+| Was the sensor working? | Good, uncertain, bad or unknown quality, plus the original source code when provided. A missing value stays distinct from a measured zero. |
+| Did the collector send the same reading twice? | A retained original is identified by source, tag and UTC timestamp. An exact retry returns the original receipt. A conflicting value requires an explicit correction. |
+| What changed after calibration? | **ORIGINAL** preserves the first recorded history. **LATEST** applies authorized corrections. A comparison reads both versions at the same commit. |
+
+Tags support signed and unsigned 64-bit integers, floating-point values, booleans and text. Renaming a tag preserves its numeric identity and retained history. [Data model and quality](docs/operations.md#tags-and-data-quality)
 
 ## Quick start
 
@@ -28,17 +47,51 @@ node examples/quickstart.mjs
 
 The [example](examples/quickstart.mjs) creates a temporary store and certificates, binds to loopback and writes a pressure sample of 5.2 bar. It retries the sample, sends out-of-order data, backfills history, corrects eight readings and checks a restored backup. It stops its own processes and removes its temporary private keys. The final line should read `Restored tag and both 60-row views match.`
 
-## Explore the history
+<details>
+<summary>See the eight pressure corrections in the RC1 console</summary>
 
-The reader view compares ORIGINAL and LATEST at one commit. In this example the eight corrected points fall below the original readings. Both series preserve source timestamps.
+The original readings remain available after the correction. The reader can inspect both versions at the same timestamps. The [operator console](docs/images/admin.png) shows writes, archive activity and query counters.
 
-![Comparison of 60 synthetic pressure readings with eight corrected values](docs/images/history.png)
+![RC1 history view with sixty pressure readings and eight corrected values](docs/images/history.png)
 
-The operator view shows recent writes, archive work, query activity and errors. Separate certificate roles manage tags and create online backups. Restore requires offline access to a new directory.
+</details>
 
-![Operations console showing the native WAL, queue, storage lifecycle and query counters](docs/images/admin.png)
+## Desktop administration preview
 
-Both images use the candidate's actual embedded console and synthetic responses from the quick start. [Capture details](assets/README.md)
+The native application connects to a local service over mutual TLS using a per-user profile. It opens without a browser. Each action uses the certificate for its role. Closing the window leaves the historian recording.
+
+| Configure a tag | Inspect recorded samples |
+|---|---|
+| [![Steam flow recording threshold and heartbeat](docs/images/desktop-properties.png)](docs/images/desktop-properties.png) | [![Eight original and latest readings side by side](docs/images/desktop-history.png)](docs/images/desktop-history.png) |
+| Choose a live recording rule and heartbeat. | Check values, quality and source at each timestamp. |
+
+| Review storage and retention | Capture an online backup |
+|---|---|
+| [![Free space, reserve and global calendar retention](docs/images/desktop-storage.png)](docs/images/desktop-storage.png) | [![Request a consistent backup by name](docs/images/desktop-backup.png)](docs/images/desktop-backup.png) |
+| Review the active cutoff and prepare a settings draft. | Save a consistent copy while writes continue. |
+
+[Tour all nine screens](docs/desktop-preview.md) · [Work through a 0.5% steam flow threshold](docs/desktop-preview.md#choose-when-to-record)
+
+## Architecture
+
+```mermaid
+flowchart TD
+  C[Collector with durable outbox] -->|HTTPS and mutual TLS| W[Validate and commit batch]
+  W --> J[Native write-ahead log and witness]
+  J --> R[Recent observations]
+  R -->|Arrow batches| P[Compressed Parquet history]
+  R --> Q[Consistent historical query]
+  P --> Q
+  M[SQLite catalogue] --> Q
+  Q --> V[ORIGINAL or LATEST]
+```
+
+1. **Collect.** The collector keeps unconfirmed events in its own durable outbox during a disconnection. It can submit late data or retry an uncertain batch after reconnecting.
+2. **Commit.** A new receipt means the server can recover the observation and a new query can see it. The native write-ahead log (WAL) holds recent writes. A synchronized witness records the commit boundary for recovery.
+3. **Archive.** Background work writes compressed Parquet files from Arrow batches. SQLite tracks tags, metadata and archive coverage. The service verifies the files before retiring covered journal data.
+4. **Read.** A query combines recent and archived samples at one consistent point. Request raw values, first or last readings, comparisons, aggregates, interpolation or a time-weighted average. Quality and coverage help distinguish a gap from a valid result.
+
+[Architecture and DataFusion](docs/design/architecture.md) · [Durability contract](docs/adr/0003-durable-acknowledgement.md) · [Backup and restore](docs/design/backup-restore.md)
 
 ## Installation and downloads
 
@@ -54,42 +107,52 @@ Provision a protected store, server certificate and role-specific client identit
 
 ## Integrate a collector
 
-A collector authorized for source 1 can send this batch to `POST /v2/ingest` after provisioning tag 8. Send 64-bit identifiers and nanoseconds as decimal strings.
+A collector authorized for source 1 can write to a provisioned float tag with ID 8. Use a separate reader identity for the query. Send 64-bit identifiers and nanoseconds as decimal strings.
+
+**Write a pressure reading** · `POST /v2/ingest`
 
 ```json
-{"source":"1","epoch":"1","events":[{"tag":"8","event_id":"line-8-0","event_time":{"unix_nanos":"1735689600000000000","precision":9,"offset_minutes":0},"value":{"type":"float","value":5.2},"quality":{"class":"good","original":{"scheme":"source","code":192,"mapping_revision":1}}}]}
+{
+  "source": "1",
+  "epoch": "1",
+  "events": [{
+    "tag": "8",
+    "event_id": "line-8-0",
+    "event_time": {
+      "unix_nanos": "1735689600000000000",
+      "precision": 9,
+      "offset_minutes": 0
+    },
+    "value": { "type": "float", "value": 5.2 },
+    "quality": {
+      "class": "good",
+      "original": { "scheme": "source", "code": 192, "mapping_revision": 1 }
+    }
+  }]
+}
 ```
 
-An authorized reader can submit the following comparison to `POST /v2/history/query`. The start is inclusive and the end exclusive.
+**Compare one minute of history** · `POST /v2/history/query`
 
 ```json
-{"mode":"compare","tag":"8","range":{"start_ns":"1735689600000000000","end_ns":"1735689660000000000"},"max_rows":512}
+{
+  "mode": "compare",
+  "tag": "8",
+  "range": {
+    "start_ns": "1735689600000000000",
+    "end_ns": "1735689660000000000"
+  },
+  "max_rows": 512
+}
 ```
 
-A new acknowledgement requires both recovery evidence and visibility to a new query. Keep a durable collector outbox through disconnection. Retry an uncertain original unchanged and check the returned receipt before removing it. Reconcile requests outside retention separately.
+The range includes its start and excludes its end. Without a correction, both versions contain the same 5.2 reading. If the write response is lost, resend the original payload. Before clearing the outbox, check the receipt. A request outside retention requires separate reconciliation.
 
 [Client examples in curl, Python, JavaScript and PowerShell](docs/design/api-v2.md#client-examples) · [Store & Forward](docs/design/api-v2.md#collector-store--forward) · [Limits and errors](docs/design/api-v2.md#failures-and-retries)
 
-## Architecture
-
-```mermaid
-flowchart LR
-  Client[Collector outbox] --> API[HTTPS v2 and mTLS]
-  API --> Writer[Bounded writer]
-  Writer --> WAL[Native WAL and witness]
-  WAL --> Hot[Recent data]
-  Hot --> Archive[Arrow batches]
-  Archive --> History[Parquet segments]
-  Archive --> Meta[SQLite catalogue]
-  History --> Query[Consistent read]
-  Meta --> Query
-  Hot --> Query
-  Query --> Result[DataFusion and version selection]
-```
-
-One Rust engine handles ingestion, historical reads, retention and compaction. SQLite holds metadata and transactional coordination. The native WAL is the only measurement journal. [Architecture and recovery](docs/design/architecture.md)
-
 ## Measured performance
+
+**RC1 engineering measurements**
 
 The branded Windows 11 x64 foreground executable ran on an AMD Ryzen 5 5500U with 12 logical CPUs and 7.35 GiB RAM. The mixed workload used loopback mTLS, 1,000 tags, 1,024 attempts per batch, 15-second event-time retention, concurrent history reads, archiving, compaction and a midpoint backup.
 
