@@ -86,3 +86,25 @@ All 57,600,000 attempts were delivered. The service acknowledged 54,224,036 new 
 Server CPU was 1,376.36 s over 1,799.58 s of samples. Peak working set was 87,642,112 bytes. Minimum free space was 13,636,599,808 bytes. Physical I/O counters were unavailable. The online backup took 699.56 ms, its sample restore took 725.06 ms and native reopen took 87.18 ms. Independent verification reconciled the backup at 27,120,692 identities, including 457,567 visible rows. Final reconciliation covered 54,233,192 identities including the seed. Of these 53,800,318 were outside retention and 432,874 remained visible.
 
 The isolated storage copy occupied 11,976,645 logical bytes before cleanup, 3,927,487 after draining and 2,598,434 after four compactions and revalidation. Settled space included 2,348,426 bytes of Parquet (5.43 bytes per retained observation), 249,856 bytes of catalogue, 48 bytes of WAL and a 104-byte witness. Total space was 6.00 logical bytes per retained observation under 15-second retention. The same allocation and workload limitations apply as above.
+
+## Audited hour on the revised Windows executable
+
+**Passed.** The 60-minute capture started on 30 December 2026 on external power. Offline verification finished on 31 December local time. Same native Windows foreground binary, hardware, driver settings, unfiltered batch route and rolling retention as the 30-minute repeat. Checkout `0d2c086` adds only evidence and documentation to the tested source since the preceding run. No local builds or test suites ran during either capture or independent replay. Documentation work took place during the hour's offline audit. The [capture](../../benchmarks/evidence/windows-rc2-854da53-hour-2026-12-30.json) and [audit](../../benchmarks/evidence/windows-rc2-854da53-hour-audit-2026-12-30.json) bind the executable and client trace digests. Recheck with the following command.
+
+```sh
+node benchmarks/harness/verify-trial.mjs benchmarks/evidence/windows-rc2-854da53-hour-2026-12-30.json benchmarks/evidence/windows-rc2-854da53-hour-audit-2026-12-30.json 30000
+```
+
+All 115,200,000 attempts were delivered. The service acknowledged 108,449,036 unique observations inside the scheduled window (30,124.73/s), with 964 more after close and 6,750,000 intentional retries. There were no unsent positions, drain submissions, unresolved transport outcomes, ingestion errors, query failures or reported maintenance errors. The service completed 714 compactions. Pending expiry peaked at 40,577 rows, changed by −267.92 between the first and last sample groups and ended at 5,404. The last sample showed 7,712 unarchived observations. Server CPU was 2,784.97 seconds over 3,599.90 seconds of samples, peak working set 92,434,432 bytes and minimum free space 13,804,937,216 bytes. Physical I/O counters were unavailable.
+
+| Operation | Count | p50 ms | p95 ms | p99 ms |
+|---|---:|---:|---:|---:|
+| Scheduled batch to acknowledgement | 112,500 | 32.18 | 43.37 | 52.89 |
+| Durable batch acknowledgement | 112,500 | 26.60 | 36.65 | 46.00 |
+| Raw | 3,380 | 54.07 | 67.06 | 80.17 |
+| Latest | 3,380 | 28.80 | 39.48 | 49.29 |
+| Aggregate | 3,379 | 55.08 | 69.25 | 82.00 |
+
+Online backup took 729.75 ms and its sample restore took 920.19 ms. Native reopen took 64.15 ms. The midpoint audit verified 54,234,156 identities and 468,429 visible rows. The final audit reconciled 108,458,192 identities including the seed. Of these 108,036,833 were outside retention and 421,359 remained visible. Reconciliation includes independent source reconstruction, retained values, timestamps, quality, retries, tag metadata and the midpoint commit prefix. Counts before the retention cutoff do not imply those rows are still available.
+
+The isolated storage copy occupied 4,007,064 logical bytes before cleanup, 3,791,336 after draining and 2,526,484 after compaction and revalidation. Settled space included 2,276,476 bytes of Parquet (5.40 bytes per retained observation), 249,856 bytes of catalogue, 48 bytes of WAL and a 104-byte witness. Total space was 6.00 logical bytes per retained observation. Peak overlapping segment bytes during offline replacement were 4,245,417. These measurements cover the 15-second window on this workload only. Disk allocation, installed services, selective recording throughput, long retention, native Linux and device faults require separate evidence.

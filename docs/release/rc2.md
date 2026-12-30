@@ -31,7 +31,7 @@ The local Windows x86-64 **server** bundle at `dist/review-windows-854da53/` was
 | Windows MSI | `2a36c3952e964822b9f78016429194b8f981c8c015e2f8f8c1f4e65aff305cb9` |
 | Windows ZIP | `ab1263e077d1dc063eb03593bf4d33089aeb4504e1bcf80a2c0be0d08d820924` |
 
-The [delivery screens and restoration fixtures](daily-validation.md#revised-expiry-scheduling-on-windows) cover the executable above. The short high-rate run exceeded the expiry growth criterion. Sustained qualification remains open. Keep this bundle private.
+The [delivery screens and restoration fixtures](daily-validation.md#revised-expiry-scheduling-on-windows) cover the executable above. The short high-rate run exceeded the expiry growth criterion. Both later unfiltered Windows foreground runs passed with independent recovery verification. See the [30 minutes](daily-validation.md#audited-30-minutes-on-the-revised-windows-executable) and [60 minutes](daily-validation.md#audited-hour-on-the-revised-windows-executable) for methods, host and limits. Keep this bundle private.
 
 ## Verification, rollback and limitations
 
