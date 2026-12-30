@@ -707,8 +707,15 @@ impl Engine {
             start_ns: after_ns,
             end_ns: range.end_ns,
         };
-        let files =
-            segments::select_files(&self.root, &self.connection, tag, kind, file_range, visible)?;
+        let files = segments::select_files(
+            &self.root,
+            &self.connection,
+            tag,
+            kind,
+            file_range,
+            visible,
+            mode.ascending(),
+        )?;
         let visibility = self.visibility(version, tag, file_range, visible)?;
         let result = self
             .tail()

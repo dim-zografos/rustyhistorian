@@ -62,7 +62,7 @@ At 1,000 retained values/s for one day the count is 86,400,000. Multiplying by a
 | TLS failure or access denied | Check clock, server name, certificate validity, chain, client fingerprint and exact role. Keep verification enabled. |
 | Missing response to a write | Retain the original in the collector outbox. Retry the identical batch with bounded backoff and check every receipt. |
 | HTTP 410 | Quarantine expired work and reconcile the reported cutoff. Do not silently advance the outbox. |
-| HTTP 422 capacity | Reduce the requested interval or batch. A query selecting more than 512 files may fail even at one row. Separate queries can see different commits. |
+| HTTP 422 capacity | Reduce the requested interval or batch. Use the Raw continuation for additional rows at a fixed commit. Separate queries can see different commits. |
 | Increasing lag or a fenced writer | Pause admission, retain client queues, inspect disk and service errors, and preserve the original store. Verify recovery before resuming. |
 | Backup outcome unknown | Check the named capture and logs locally. Validate by isolated restore before relying on it. Do not overwrite or automatically repeat an ambiguous operation. |
 

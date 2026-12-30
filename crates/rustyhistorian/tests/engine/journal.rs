@@ -417,6 +417,45 @@ fn native_wal_limits_do_not_damage_earlier_receipts() {
 }
 
 #[test]
+fn history_streams_513_utc_days_at_one_cut() {
+    let root = tempfile::tempdir().unwrap();
+    let mut engine = initialize(root.path(), Limits::default());
+    let day = 86_400_000_000_000_i64;
+    let events: Vec<_> = (0..513)
+        .rev()
+        .map(|n| event(&n.to_string(), n * day, n as u64))
+        .collect();
+    engine.ingest(batch(events.clone())).unwrap();
+    engine.flush().unwrap();
+    assert_eq!(engine.storage_status().unwrap().active_segments, 513);
+    let range = TimeRange {
+        start_ns: 0,
+        end_ns: None,
+    };
+    let saved = engine.raw_snapshot(TAG, range, 513).unwrap();
+    let first = engine.raw_page(TAG, range, 7, None).unwrap();
+    assert_eq!(first.rows.len(), 7);
+    assert!(first.next.is_some());
+    let replay = engine.ingest(batch(events)).unwrap();
+    assert!(replay.iter().all(|r| r.replayed));
+    engine
+        .ingest(batch(vec![event("late", day * 9 + 1, 1000)]))
+        .unwrap();
+    engine.flush().unwrap();
+    let rest = engine.raw_page(TAG, range, 506, first.next).unwrap();
+    assert!(rest.next.is_none());
+    let captured = saved.execute().unwrap();
+    assert_eq!(captured.len(), 513);
+    for (n, row) in captured.iter().enumerate() {
+        assert_eq!(row.event.value, Some(Value::Unsigned(n as u64)));
+    }
+    assert_eq!([first.rows, rest.rows].concat(), captured);
+    assert_eq!(engine.first(TAG, range).unwrap().unwrap(), captured[0]);
+    assert_eq!(engine.latest(TAG, range).unwrap().unwrap(), captured[512]);
+    assert_eq!(engine.raw(TAG, range, 514).unwrap().len(), 514);
+}
+
+#[test]
 fn ownership_and_format_checks_protect_existing_state() {
     let root = tempfile::tempdir().unwrap();
     assert!(Engine::open(root.path(), Limits::default()).is_err());

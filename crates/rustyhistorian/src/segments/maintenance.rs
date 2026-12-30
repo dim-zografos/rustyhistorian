@@ -11,6 +11,7 @@ use super::{
 };
 use crate::{Error, MAX_BATCH_ROWS, Measurement, ValueKind, columnar, journal, profile, retention};
 
+const IDENTITY_CACHE_FILES: usize = 512;
 const COMPACTION_SCAN: usize = 32;
 const MAX_COMPACTED_TEXT_ROWS: i64 = 512;
 const RETIRE_BATCH: usize = 32;
@@ -507,7 +508,7 @@ impl IdentityIndex {
         if rows.len() > LIMIT || self.entries.contains_key(digest) {
             return;
         }
-        while self.count + rows.len() > LIMIT || self.entries.len() >= super::MAX_SELECTED_FILES {
+        while self.count + rows.len() > LIMIT || self.entries.len() >= IDENTITY_CACHE_FILES {
             let oldest = self.order.pop_front().expect("non-empty index");
             self.count -= self.entries.remove(&oldest).expect("tracked digest").len();
         }
@@ -532,17 +533,12 @@ pub(crate) fn visit_candidates(
     mut visit: impl FnMut(Measurement) -> Result<(), Error>,
 ) -> Result<(), Error> {
     let mut filter = filter.map(|(index, keys)| (index, Probes::new(keys)));
-    let mut q=db.prepare("SELECT name FROM segments WHERE max_ns>=?1 AND min_ns<=?2 AND max_tag>=?3 AND min_tag<=?4 LIMIT 513")?;
-    let mut bytes = 0i64;
+    let mut q = db.prepare(
+        "SELECT name FROM segments WHERE max_ns>=?1 AND min_ns<=?2 AND max_tag>=?3 AND min_tag<=?4",
+    )?;
     let directory = root.join(DIR_NAME);
-    for (index, name) in q.query_map(bounds, |r| r.get::<_, String>(0))?.enumerate() {
+    for name in q.query_map(bounds, |r| r.get::<_, String>(0))? {
         let segment = Input::get(db, name?)?;
-        bytes = bytes.saturating_add(segment.bytes);
-        if index >= super::MAX_SELECTED_FILES || bytes > super::MAX_SELECTED_FILE_BYTES {
-            return Err(Error::Capacity(
-                "historical identity lookup exceeds file budget",
-            ));
-        }
         if let Some((index, keys)) = &filter
             && index.excludes(&segment.digest, keys)
         {
@@ -569,7 +565,7 @@ pub struct ExpirationSnapshot {
     directory: std::path::PathBuf,
     cutoff: i64,
     expired: i64,
-    partial: Vec<Input>,
+    partial: Option<Connection>,
     _pin: crate::lifetime::ReadPin,
 }
 
@@ -577,7 +573,12 @@ impl ExpirationSnapshot {
     pub fn count(self) -> Result<i64, Error> {
         let _scan = profile::span("expiry_status_scan");
         let mut total = self.expired;
-        for input in self.partial {
+        let Some(db) = self.partial else {
+            return Ok(total);
+        };
+        let mut q = db.prepare(PARTIAL)?;
+        for name in q.query_map([self.cutoff], |r| r.get::<_, String>(0))? {
+            let input = Input::get(&db, name?)?;
             total += input
                 .read(&self.directory)?
                 .iter()
@@ -587,6 +588,8 @@ impl ExpirationSnapshot {
         Ok(total)
     }
 }
+
+const PARTIAL: &str = "SELECT name FROM segments WHERE min_ns<?1 AND max_ns>=?1";
 
 pub(crate) fn expiration_snapshot(
     root: &Path,
@@ -600,22 +603,11 @@ pub(crate) fn expiration_snapshot(
         [cutoff],
         |r| r.get(0),
     )?;
-    let mut q = db.prepare("SELECT name FROM segments WHERE min_ns<?1 AND max_ns>=?1 LIMIT ?2")?;
-    let mut partial = Vec::new();
-    let mut bytes = 0i64;
-    for name in q.query_map((cutoff, super::MAX_SELECTED_FILES as i64 + 1), |r| {
-        r.get::<_, String>(0)
-    })? {
-        let input = Input::get(db, name?)?;
-        if input.bytes <= 0 {
-            return Err(Error::Integrity("invalid segment byte count"));
-        }
-        bytes = bytes.saturating_add(input.bytes);
-        if partial.len() >= super::MAX_SELECTED_FILES || bytes > super::MAX_SELECTED_FILE_BYTES {
-            return Err(Error::Capacity("expiry count exceeds file budget"));
-        }
-        partial.push(input);
-    }
+    let partial = if db.prepare(PARTIAL)?.exists([cutoff])? {
+        Some(super::scan::read_cut(root, db)?)
+    } else {
+        None
+    };
     Ok(ExpirationSnapshot {
         directory: root.join(DIR_NAME),
         cutoff,
@@ -691,9 +683,9 @@ fn negative_index_is_bounded_and_cannot_exclude_a_retained_coordinate() {
     index.remember(&input.digest, &rows);
     assert!(!index.excludes(&input.digest, &hit));
     assert!(index.excludes(&input.digest, &miss));
-    for n in 0..super::MAX_SELECTED_FILES {
+    for n in 0..IDENTITY_CACHE_FILES {
         index.remember(&n.to_le_bytes(), &rows);
     }
     assert!(!index.excludes(&input.digest, &miss));
-    assert_eq!(index.entries.len(), super::MAX_SELECTED_FILES);
+    assert_eq!(index.entries.len(), IDENTITY_CACHE_FILES);
 }

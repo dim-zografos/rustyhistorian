@@ -20,7 +20,7 @@ Register sources and tags with the [local tool](foreground.md) before starting s
 }
 ```
 
-Check with `rustyhistorian check-config <config.json>` and start with `rustyhistorian serve <state> <config.json>`. Use separate identities for backup, operator and tag_admin. A backup identity needs a configured backup_directory. Non-loopback binding requires explicit configuration and network controls. A positive retention_seconds advances the cutoff by source event time. Retention is disabled by default.
+Check with `rustyhistorian check-config <config.json>` and start with `rustyhistorian serve <state> <config.json>`. Use separate identities for backup, operator and tag_admin. A backup identity needs a configured backup_directory. Non-loopback binding requires explicit configuration and network controls. A positive `retention_seconds`, `retention_months` or `retention_years` sets the [global retention period](../operations.md#retention-and-compaction). Select at most one. All default to null. A refused write at the recovery reserve returns HTTP 503 `disk_full` without receipts. Preserve and retry unconfirmed originals.
 
 ## Roles and routes
 
@@ -63,7 +63,7 @@ Single-tag modes use `"tag":"8"` instead of tags. Raw accepts `max_rows` and an 
 
 ## Comparing and calculating
 
-The browser route `/history` is read-only for a reader certificate. It sends a compare request with one tag, range and max_rows, and displays the captured original and latest arrays with exact HTTPS identifiers. No version selector applies to compare. Keep max_rows at or below 2,048 per series. The page uses 512. The scatter plot shows observed Good numeric points. Coordinates have display precision. Use the table to inspect exact values, provenance and quality. Timing, count and source-scoped authorization failures abort the entire comparison. A history editor cannot read observations through its editing permission. Its dedicated frontier endpoint exposes the global sequence for optimistic updates without granting general service status.
+The browser route `/history` is read-only for a reader certificate. It sends a compare request with one tag, range and max_rows, and displays the captured original and latest arrays with exact HTTPS identifiers. No version selector applies to compare. Keep max_rows at or below 2,048 per series. The page uses 512. Use the table to inspect exact values, provenance and quality. Timing, count and source-scoped authorization failures abort the entire comparison. A history editor cannot read observations through its editing permission. Its dedicated frontier endpoint exposes the global sequence for optimistic updates without granting general service status.
 
 ```json
 {"mode":"interpolated","tag":"8","at_ns":"1500000000","max_gap_ns":"1000000000","max_samples":512,"version":"original"}
@@ -93,9 +93,9 @@ The service bounds the TLS listener to 16 connections, four ingest buffers, four
 
 ## Bounded history requests
 
-The file planner checks at most 512 selected historical files and 256 MiB of selected file bytes. A multi-tag query shares these limits. An excessively broad request can fail even with `max_rows=1`. HTTP 422 with `{"code":"capacity"}` rejects the entire operation. The same code covers other work limits. An oversized encoded result can return `response_limit`. Neither is a successful empty page. Never keep a partial series from a failed response.
+The file planner streams at most 64 file references per execution window plus one lookahead key. A wide range still incurs verification and query work, subject to the deadline and result limits. HTTP 422 with `{"code":"capacity"}` rejects the entire operation. The same code covers other work limits. An oversized encoded result can return `response_limit`. Neither is a successful empty page. Never keep a partial series from a failed response.
 
-Reduce the **time range** first. For example, split [a,c) into [a,b) and [b,c), using the identical tag and version. Keep decimal nanosecond strings exact. Use a new cursor chain for each interval. A split read on a live server can see different commit cuts, revisions and retention floors. Use a quiescent restored copy when one consistent report is required. Do not average averages or splice interpolation contexts at the boundary. An original backfill with widely separated timestamps can also exceed the historical lookup budget. Bound its time span before submission. Never bisect a correction or an ambiguous write to work around an error.
+Reduce the **time range** first. For example, split [a,c) into [a,b) and [b,c), using the identical tag and version. Keep decimal nanosecond strings exact. Use a new cursor chain for each interval. A split read on a live server can see different commit cuts, revisions and retention floors. Use a quiescent restored copy when one consistent report is required. Do not average averages or splice interpolation contexts at the boundary. An original backfill with widely separated timestamps can also require a long scan of the archive. Bound its time span before submission. Never bisect a correction or an ambiguous write to work around an error.
 
 `GET /v2/health` confirms a registered client can reach the listener. It does not check disk space, writer health or query completeness. Monitor `GET /v2/operations/status` using an operator leaf and alert on recovery required, growing backlogs and failed maintenance. There is no promised per-second quota. Respect concurrent job limits and bounded queues.
 

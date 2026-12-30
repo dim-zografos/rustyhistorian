@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 mod maintenance;
+mod scan;
+pub(crate) use scan::{FileSelection, select_files};
 
 pub use maintenance::{CompactionReport, ExpirationSnapshot};
 pub(crate) use maintenance::{
@@ -29,8 +31,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use crate::{
-    Error, MAX_BATCH_PAYLOAD_BYTES, MAX_BATCH_ROWS, Measurement, TagId, TimeRange, ValueKind,
-    columnar, journal,
+    Error, MAX_BATCH_PAYLOAD_BYTES, MAX_BATCH_ROWS, Measurement, columnar, journal,
     lifetime::{Maintenance, StoreLifetime},
     native_wal::{Tail, checkpoint},
     process::Mask,
@@ -39,8 +40,6 @@ use crate::{
 
 pub(crate) const DAY_NS: i64 = 86_400_000_000_000;
 pub(crate) const DIR_NAME: &str = "segments";
-pub(crate) const MAX_SELECTED_FILES: usize = 512;
-pub(crate) const MAX_SELECTED_FILE_BYTES: i64 = 256 * 1024 * 1024;
 const MAX_ARCHIVE_PAYLOAD_BYTES: usize = 8 * 1024 * 1024;
 const MAX_BACKGROUND_ROWS: usize = 16_384;
 const MIN_BACKLOG_ROWS: usize = 1024;
@@ -118,48 +117,6 @@ impl ArchivedFile {
             .into_string()
             .map_err(|_| Error::Invalid("query state directory path must be Unicode"))
     }
-}
-
-pub(crate) fn select_files(
-    root: &Path,
-    connection: &Connection,
-    tag: TagId,
-    kind: ValueKind,
-    range: TimeRange,
-    visible: i64,
-) -> Result<Vec<ArchivedFile>, Error> {
-    let inclusive_end = range.end_ns.map_or(i64::MAX, |end| end - 1);
-    let mut statement = connection.prepare(
-        "SELECT name, file_bytes, digest FROM segments
-         WHERE kind = ?1 AND min_tag <= ?2 AND max_tag >= ?2 AND max_ns >= ?3 AND min_ns <= ?4
-           AND min_sequence <= ?5
-         LIMIT ?6",
-    )?;
-    let mut rows = statement.query((
-        journal::kind_code(kind),
-        tag.0,
-        range.start_ns,
-        inclusive_end,
-        visible,
-        MAX_SELECTED_FILES as i64 + 1,
-    ))?;
-    let directory = root.join(DIR_NAME);
-    let mut selected = Vec::new();
-    let mut total_bytes = 0i64;
-    while let Some(row) = rows.next()? {
-        let bytes = row.get::<_, i64>(1)?;
-        total_bytes = total_bytes.saturating_add(bytes);
-        if selected.len() == MAX_SELECTED_FILES || total_bytes > MAX_SELECTED_FILE_BYTES {
-            return Err(Error::Capacity("query exceeds its historical file budget"));
-        }
-        selected.push(ArchivedFile {
-            directory: directory.clone(),
-            name: row.get(0)?,
-            bytes,
-            digest: row.get(2)?,
-        });
-    }
-    Ok(selected)
 }
 
 /// A bounded whole-commit prefix selected for independent file preparation.
