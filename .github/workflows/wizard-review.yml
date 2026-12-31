@@ -1,0 +1,80 @@
+name: Compare Windows installer dialogs
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: Protected main installed.yml run with a verified Windows assembly
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+jobs:
+  compare:
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'dim-zografos/rustyhistorian' && github.ref == 'refs/heads/main' && github.ref_protected && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: windows-2022
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        setup: [original, rebuilt]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require an owner-dispatched ancestor with the same application sources
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.source_run }}
+        run: |
+          if($env:SOURCE_RUN -cnotmatch '^[1-9][0-9]{0,15}$'){throw 'Expected numeric run'}
+          $api="repos/dim-zografos/rustyhistorian/actions/runs/$env:SOURCE_RUN"
+          $run=gh api $api | ConvertFrom-Json
+          if($LASTEXITCODE -or $run.event -cne 'workflow_dispatch' -or
+             $run.path -cne '.github/workflows/installed.yml' -or $run.head_branch -cne 'main' -or
+             $run.head_repository.full_name -cne $env:GITHUB_REPOSITORY -or
+             $run.actor.login -cne 'dim-zografos' -or $run.triggering_actor.login -cne 'dim-zografos' -or
+             $run.head_sha -cnotmatch '^[a-f0-9]{40}$'){throw 'Unexpected source run'}
+          $jobs=(gh api "$api/jobs" | ConvertFrom-Json).jobs
+          if($LASTEXITCODE -or !($jobs | Where-Object {$_.name -ceq 'assemble (windows-2025, windows)' -and $_.conclusion -ceq 'success'})){throw 'Missing verified assembly'}
+          git merge-base --is-ancestor $run.head_sha HEAD
+          if($LASTEXITCODE){throw 'Require an ancestor of main'}
+          git diff --exit-code $run.head_sha HEAD -- crates desktop Cargo.toml Cargo.lock rust-toolchain.toml assets
+          if($LASTEXITCODE){throw 'Application changed. Build a fresh package.'}
+          "SOURCE_SHA=$($run.head_sha)" | Add-Content $env:GITHUB_ENV
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.source_run }}
+          name: isolated-windows-${{ env.SOURCE_SHA }}
+          path: original
+      - name: Compare original and repacked installers in separate VMs
+        shell: pwsh
+        env:
+          SETUP: ${{ matrix.setup }}
+        run: |
+          $build=Get-Content original/build.json -Raw | ConvertFrom-Json
+          if ($build.buildRevision -cne $env:SOURCE_SHA -or $build.packagingHead -cne $env:SOURCE_SHA){throw 'Wrong assembly'}
+          $stage=New-Item -ItemType Directory stage
+          $out=New-Item -ItemType Directory bundle
+          foreach($line in Get-Content original/SHA256SUMS){
+              if($line -cnotmatch '^([a-f0-9]{64})  ([a-zA-Z0-9._-]+)$'){throw 'Invalid manifest'}
+              $file=Get-Item -LiteralPath (Join-Path original $Matches[2])
+              if ($file.PSIsContainer -or $file.LinkType -or (Get-FileHash $file.FullName).Hash -ne $Matches[1]){throw 'Wrong content'}
+              if ($file.Extension -notin '.msi','.zip'){Copy-Item -LiteralPath $file.FullName -Destination $stage}
+          }
+          $name='rustyhistorian-1.0.0-rc.2-windows-x86_64.msi'
+          if($env:SETUP -eq 'rebuilt'){
+              ./installers/windows/build-msi.ps1 -Payload $stage -Output (Join-Path $out $name)
+          }else{
+              Copy-Item -LiteralPath (Join-Path original $name) -Destination $out
+          }
+          Get-FileHash (Join-Path $out $name)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+      - shell: powershell
+        run: ./tests/hosted-wizard.ps1

@@ -31,6 +31,12 @@ The release pipeline must repeat verification on the exact protected tag. These 
 
 Both downloaded Actions archives matched the GitHub digests. The extracted Windows manifest covered 22 files and the combined SBOM included 388 components. Ubuntu had 23 files and 407 components. The local RustSec refresh at b1fd81997 reported two maintenance warnings in the service graph for chrono and chrono-tz. No desktop advisory was reported. Refresh before promotion.
 
+## Follow-up assembly
+
+At [dbe60df](https://github.com/dim-zografos/rustyhistorian/commit/dbe60dffbad13184e0ca9952822e37b5d1689511), [engineering and backup exchange](https://github.com/dim-zografos/rustyhistorian/actions/runs/52991872089) passed again. The [follow-up installation run](https://github.com/dim-zografos/rustyhistorian/actions/runs/52991893096) verified both assemblies with the new independent sender. All three service lifecycles passed again. The separate [interactive wizard test](https://github.com/dim-zografos/rustyhistorian/actions/runs/52991893096/job/164087338145) reached the installation summary, then timed out before confirming completion. The overall run failed. Do not promote that assembly.
+
+The [diagnostic comparison](../../.github/workflows/wizard-review.yml) takes a successful Windows assembly from a specified owner-run rehearsal on an ancestor of protected main. It checks matching application sources and compares the existing MSI with a rebuilt installer in separate hosted VMs. It publishes nothing and cannot qualify release packages. Run the full installer and tagged checks on the final revision.
+
 ## Boundaries
 
 These ephemeral hosts had development tools installed and ran with administrative test privileges. The native Administration probe authenticated with the generated profile and checked writer readiness. The first run used silent installation. Interactive rendering, alternate-credential UAC, startup on a development-tool-free system, real reboot, Windows 11 and physical faults remain unverified. Automatic startup configuration and service restart measure different behaviors from boot. Test the final package with the [installed protocol](../../tests/installed-candidate.md) and preserve the original store during recovery drills.

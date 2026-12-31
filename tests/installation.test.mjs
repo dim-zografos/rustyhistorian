@@ -39,6 +39,13 @@ test('the installed UI rehearsal is owner-only and uses a same-run package on a 
     'Windows Server 2022','Start-Process','CloseMainWindow','--probe']) assert(script.includes(field),field);
 });
 
+test('every page uses a complete focus loop and Progress starts on its only interactive control',()=>{
+  const text=source('installers/windows/wizard.ps1');
+  assert(text.includes("Progress{'Cancel'}"));
+  assert(text.includes("foreach($dialog in $names)"));
+  assert(text.includes("Invalid wizard tab order"));
+});
+
 test('MSI includes native setup UI, transactional provisioning, shortcuts and rollback',()=>{
   const script=source('installers/windows/setup-tables.ps1')+source('installers/windows/wizard.ps1');
   for(const token of ['Welcome','License','Folders','Settings','Summary','Progress','Finish','Shortcut',
