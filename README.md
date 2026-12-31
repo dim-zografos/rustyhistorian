@@ -47,12 +47,6 @@ node examples/quickstart.mjs
 
 The [example](examples/quickstart.mjs) creates a temporary store and certificates, binds to loopback and writes a pressure sample of 5.2 bar. It retries the sample, sends out-of-order data, backfills history, corrects eight readings and checks a restored backup. It stops its own processes and removes its temporary private keys. The final line should read `Restored tag and both 60-row views match.`
 
-## Local administration
-
-The next candidate includes a [native desktop client](desktop/README.md) for the local service. It opens the per-user profile automatically and uses role-specific certificates over local HTTPS. Closing the window leaves the historian running. The RC1 packages and history screenshot describe the earlier embedded console.
-
-![Native Windows tag administration with synthetic data](docs/images/desktop-tags.png)
-
 <details>
 <summary>See the eight pressure corrections in the RC1 console</summary>
 
@@ -159,6 +153,8 @@ The range includes its start and excludes its end. Without a correction, both ve
 [Client examples in curl, Python, JavaScript and PowerShell](docs/design/api-v2.md#client-examples) · [Store & Forward](docs/design/api-v2.md#collector-store--forward) · [Limits and errors](docs/design/api-v2.md#failures-and-retries)
 
 ## Measured performance
+
+**Local RC2 verification.** The same Windows foreground build passed the [unfiltered half hour](docs/release/daily-validation.md#audited-30-minutes-on-the-revised-windows-executable) and [hour](docs/release/daily-validation.md#audited-hour-on-the-revised-windows-executable) with independent replay at 30,124.46 and 30,124.73 new durable observations/s. The hour used 1,000 tags and a 15-second retention window. After compaction, 421,359 retained observations occupied 5.40 Parquet bytes and 6.00 total logical bytes each. A [separate large-file fixture](docs/release/daily-validation.md#one-retained-file-over-1-gib-on-the-packaged-server) measured text data, late replacement and recovery. These tests cover the local executable only.
 
 **RC1 engineering measurements**
 
