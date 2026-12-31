@@ -92,7 +92,7 @@ const write = (file,content) => writeFileSync(join(out,file),content,{flag:'wx'}
 write('sbom.cdx.json',JSON.stringify(bom,null,2)+'\n');
 write('THIRD-PARTY-LICENSES.txt',notices);
 for (const name of ['NOTICE','AUTHORS.md']) write(name,readFileSync(name));
-const bundled = ['original.json','query.json','server.example.json','read.mjs','read.py','Read-History.ps1'];
+const bundled = ['original.json','query.json','server.example.json','read.mjs','send.mjs','read.py','Read-History.ps1'];
 for (const file of bundled) write(file,readFileSync(join('examples',file)));
 const documents = new Set([...bundled,'openapi.json','INSTALL.md','api-v2.md','THIRD_PARTY_NOTICES.md','LICENSE','NOTICE','AUTHORS.md']);
 for (const source of ['docs/design/api-v2.md','THIRD_PARTY_NOTICES.md']) {

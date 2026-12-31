@@ -4,7 +4,9 @@ Release candidate 1.0 uses the [HTTP v2 contract](../openapi.json) under [ADR 00
 
 ## Service setup
 
-Register sources and tags with the [local tool](foreground.md) before starting service. Configure an installation server certificate, its private key, and a client CA. Issue client certificates with client authentication usage. Configure the SHA-256 fingerprint of each authorized leaf certificate's DER encoding as 64 lowercase hex characters. Assign a single permission entry to each fingerprint and validate server name and chain on clients. Replace the placeholders below. Relative paths resolve from the configuration file.
+The RC2 MSI and Ubuntu first-run command register source 1 at epoch 1. Create tags with the tag administrator in Administration or over HTTPS. Additional sources require exclusive access through the [local tool](foreground.md). A fresh node uses distinct operator, tag administrator, backup, reader and collector identities. Supply a separate authorized history editor for corrections and occurrence imports. The bundled send.mjs and read.mjs clients exercise the example without an SDK. Use only a synthetic evaluation store.
+
+For manual setup, register the source before starting the service. Configure an installation server certificate, its private key, and a client CA. Issue client certificates with client authentication usage. Configure the SHA-256 fingerprint of each authorized leaf certificate's DER encoding as 64 lowercase hex characters. Assign a single permission entry to each fingerprint and validate server name and chain on clients. Replace the placeholders below. Relative paths resolve from the configuration file.
 
 ```json
 {

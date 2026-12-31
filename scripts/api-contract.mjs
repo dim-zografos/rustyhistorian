@@ -90,10 +90,10 @@ function route(path,operationId,role,summary,input,output) {
         shape({code:{enum:['capacity','response_limit']}}))}:{}),
       default:reply('Rejected request. Inspect code and retained_from_ns. See api-v2.md for retry rules.',ref('Error'))}}};
 }
-route('health','health','registered','Listener readiness',null,shape({status:{const:'ready'}}));
+route('health','health','registered','Authenticated listener readiness. Use operations/status for writer health.',null,shape({status:{const:'ready'}}));
 route('admin/tags','tags','tag_admin','Manage tag revisions',ref('TagRequest'),alt(ref('Tag'),shape({tags:list(ref('Tag'))})));
 route('ingest','ingest','collector','Commit process originals atomically for one source',batch,ref('Receipts'));
-route('ingest/live','ingestLive','collector','Apply the tag recording rule to one ordered delivery',
+route('ingest/live','ingestLive','collector','Record one per-tag delivery. A filtered outcome has no receipt. Retry only the last identical delivery.',
   shape({source:id,epoch:id,number:id,event:ref('Event'),force:bool,reconnected:bool},['force','reconnected']),
   alt(shape({outcome:{const:'filtered'}}),shape({outcome:{enum:['stored','replayed']},receipt})));
 route('history/frontier','frontier','history_editor','Read the expected commit sequence',null,shape({expected_sequence:count}));
@@ -104,7 +104,7 @@ route('operations/backup','backup','backup','Create an online backup under the c
   shape({name,committed_sequence:count,archived_sequence:count,copied_bytes:count}));
 const spec={openapi:'3.1.0',info:{title:'RustyHistorian HTTP v2',version:'1.0.0-rc.2',
   contact:{name:'Dimitrios Zografos'},license:{name:'Apache License 2.0',identifier:'Apache-2.0'},
-  description:'HTTP/1.1 over TLS 1.3. Certificate fingerprint roles, semantic validation and delivery rules are documented in api-v2.md.'},
+  description:'HTTP/1.1 over TLS 1.3 with a pinned client certificate role per request. A fresh managed installation registers source 1 at epoch 1. Create tags before writing. Send identifiers, integer values and nanosecond timestamps as decimal strings. Read api-v2.md before retrying a delivery.'},
   servers:[{url:'https://127.0.0.1:8086'}],security:[{certificate:[]}],paths,
   components:{securitySchemes:{certificate:{type:'mutualTLS'}},schemas}};
 const file='docs/openapi.json',data=JSON.stringify(spec,null,2)+'\n';

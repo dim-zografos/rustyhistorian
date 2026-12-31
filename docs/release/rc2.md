@@ -11,7 +11,7 @@ Unsigned evaluation candidate by Dimitrios Zografos. No RC2 tag, public assets o
 
 ## Candidate inventory
 
-The server build targets Windows 11, Windows Server 2022 and 2025, and Ubuntu 24.04 LTS. The following are planned delivery names. Check [local status](../STATUS.md) for what has actually been built. The native [administration client](../../desktop/README.md) has its own lockfile and target checks. Both application binaries and their combined notices and SBOM are included in the new package pipeline. Follow the [installed evaluation guide](INSTALL.md).
+The server build targets Windows 11, Windows Server 2022 and 2025, and Ubuntu 24.04 LTS. The following are planned delivery names. Check [local status](../STATUS.md) for what has actually been built. The native [administration client](../../desktop/README.md) has its own lockfile and target checks. Both application binaries and their combined notices and SBOM are included in the new package pipeline. Follow the [installed evaluation guide](INSTALL.md) and [setup decision](../adr/0043-local-setup.md).
 
 | Asset | Windows x86-64 | Ubuntu x86-64 |
 |---|---|---|
@@ -20,6 +20,10 @@ The server build targets Windows 11, Windows Server 2022 and 2025, and Ubuntu 24
 | Checksums | `rustyhistorian-1.0.0-rc.2-windows-x86_64-SHA256SUMS` | `rustyhistorian-1.0.0-rc.2-linux-x86_64-SHA256SUMS` |
 | Inventory | `rustyhistorian-1.0.0-rc.2-windows-x86_64-sbom.cdx.json` | `rustyhistorian-1.0.0-rc.2-linux-x86_64-sbom.cdx.json` |
 | Provenance record | `rustyhistorian-1.0.0-rc.2-windows-x86_64-build.json` | `rustyhistorian-1.0.0-rc.2-linux-x86_64-build.json` |
+
+## Hosted installation results
+
+The [installed rehearsal](installed-rc2.md) verified both managed installation paths and an independent 10-signal HTTPS workload. See the table for exact rehearsal digests and limits. Both packages are unsigned. The tagged builds require independent verification.
 
 ## Private Windows build
 

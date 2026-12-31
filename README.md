@@ -103,7 +103,7 @@ Download the [v1.0.0-rc.1 packages, checksums and SBOMs](https://github.com/dim-
 | Windows Server 2022 and 2025 | [Windows service](docs/release/INSTALL.md#windows) | MSI, SCM restart, restore and uninstall tested on hosted VMs. |
 | Ubuntu 24.04 LTS | [DEB or portable tarball](docs/release/INSTALL.md#ubuntu) | Portable bundle and systemd tested on a hosted VM. See the release notes for the DEB run. |
 
-**RC2 installation preview** · The new Windows MSI includes native Administration, sets up a local certificate profile and registers the service. The Ubuntu DEB includes a one-time setup command. Follow [installation and first measurement](docs/release/INSTALL.md#first-measurement) for the RC2 checkout. For RC1, use its bundled instructions and provision the service manually. See [upgrade and recovery](docs/operations.md) before touching an existing deployment.
+[RC2 installation results and limits](docs/release/installed-rc2.md) · The new Windows MSI includes native Administration, sets up a local certificate profile and registers the service. The Ubuntu DEB includes a one-time setup command. Follow [installation and first measurement](docs/release/INSTALL.md#first-measurement) for the RC2 checkout. For RC1, use its bundled instructions and provision the service manually. See [upgrade and recovery](docs/operations.md) before touching an existing deployment.
 
 ## Integrate a collector
 
