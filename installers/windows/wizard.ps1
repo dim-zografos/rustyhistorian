@@ -10,7 +10,10 @@ New-InstallerTable ControlEvent '~Dialog_~ CHAR(72) NOT NULL, ~Control_~ CHAR(50
 New-InstallerTable EventMapping '~Dialog_~ CHAR(72) NOT NULL, ~Control_~ CHAR(50) NOT NULL, ~Event~ CHAR(50) NOT NULL, ~Attribute~ CHAR(50) NOT NULL' '~Dialog_~,~Control_~,~Event~'
 New-InstallerTable CheckBox '~Property~ CHAR(72) NOT NULL, ~Value~ CHAR(64)' '~Property~'
 foreach($prop in 'DESKTOP','OPENADMIN'){Add-InstallerRow CheckBox 'Property,Value' "'$prop','1'"}
+$tabOrder=@{}
+$initial=@{}
 function Add-Control($Id,$Kind,$X,$Y,$Width,$Height,$Text,$Next='',$Property='',$Flags=3) {
+    if ($Kind -in 'Edit','CheckBox','PushButton') { $tabOrder[$page][$Id]=$Next }
     $cols='Dialog_,Control,Type,X,Y,Width,Height,Attributes'
     $vals="'$page','$Id','$Kind',$X,$Y,$Width,$Height,$Flags"
     if($Text){$cols+=',Text';$vals+=",'$Text'"}
@@ -30,7 +33,9 @@ $names=@($pages.Keys)
 foreach($page in $names) {
     $index=$names.IndexOf($page)
     $flags=if ($page -eq 'Progress'){1}else{3}
-    $first=switch($page){Folders{'Program'} Settings{'Port'} Finish{'Open'} Progress{'Heading'} default{'Next'}}
+    $first=switch($page){Folders{'Program'} Settings{'Port'} Finish{'Open'} Progress{'Cancel'} default{'Next'}}
+    $tabOrder[$page]=@{}
+    $initial[$page]=$first
     $cancel=if($index -ge 6){'Next'}else{'Cancel'}
     $default=if($page -eq 'Progress'){'Cancel'}else{'Next'}
     Add-InstallerRow Dialog 'Dialog,HCentering,VCentering,Width,Height,Attributes,Title,Control_First,Control_Default,Control_Cancel' "'$page',50,50,400,270,$flags,'RustyHistorian 1.0.0-rc.2 Setup','$first','$default','$cancel'"
@@ -94,6 +99,20 @@ foreach($page in $names) {
     } elseif ($index -ge 6) {
         Add-Control Next PushButton 319 238 64 19 '&Finish' $first
         Add-Event Next EndDialog Return 2
+    }
+}
+# A static label has no next control. Never enter a keyboard cycle through one.
+foreach($dialog in $names){
+    $links=$tabOrder[$dialog]
+    $start=$initial[$dialog]
+    $visited=@{}
+    $current=$start
+    while($current -and $links.ContainsKey($current) -and !$visited.ContainsKey($current)){
+        $visited[$current]=$true
+        $current=$links[$current]
+    }
+    if ($current -cne $start -or $visited.Count -ne $links.Count) {
+        throw "Invalid wizard tab order on $dialog"
     }
 }
 foreach($action in 'CostInitialize','FileCost','CostFinalize'){

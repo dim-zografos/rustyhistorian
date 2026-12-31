@@ -54,6 +54,23 @@ function Wait-SetupPage([string]$Heading,[string]$Button){
             } catch [System.Windows.Automation.ElementNotAvailableException] {continue}
         }
     }while([DateTime]::UtcNow -lt $end)
+    # Only emit state names and error numbers. Full installer logs can contain local paths and SIDs.
+    foreach($dialog in $dialogs) {
+        foreach($item in $dialog.FindAll($descendants,[System.Windows.Automation.Condition]::TrueCondition)){
+            if ($item.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button) {
+                Write-Output ("Setup button "+$item.Current.Name.Replace('&','')+" enabled="+$item.Current.IsEnabled)
+            }
+        }
+    }
+    if (Test-Path -LiteralPath $log){
+        Get-Content -LiteralPath $log | ForEach-Object {
+            if ($_ -match '(Action (?:start|ended) [0-9:]+: [A-Za-z0-9_.]+|(?:[Ee]rror|Note: 1:) [0-9]{3,5}|Return value [0-9]|[A-Za-z]+ dialog created)'){$Matches[1]}
+        } | Select-Object -Last 25
+    }
+    $state=Get-Service RustyHistorian -ErrorAction SilentlyContinue
+    if ($state){Write-Output ("Service state "+$state.Status)}
+    $failure=Get-ItemPropertyValue 'HKLM:\SOFTWARE\RustyHistorian\Setup' LastFailure -ErrorAction SilentlyContinue
+    if ($failure){Write-Output $failure}
     throw "Unable to verify wizard page $Heading"
 }
 $system=Join-Path $env:SystemRoot System32
