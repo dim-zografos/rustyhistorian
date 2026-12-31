@@ -42,6 +42,6 @@ The [installed rehearsal](release/installed-rc2.md) passed on Windows Server 202
 
 ## Release blockers
 
-The second Windows installation rehearsal passed silent setup but failed the interactive completion check. See the [rehearsal record](release/installed-rc2.md#follow-up-assembly). Hold promotion until the wizard and native launch are verified.
+The second Windows installation rehearsal passed silent setup but failed the interactive completion check. See the [rehearsal record](release/installed-rc2.md#follow-up-assembly). The [paired comparison](https://github.com/dim-zografos/rustyhistorian/actions/runs/52998418182) reproduced the original stall at Progress and reached Finish on the corrected focus loop. No responsive Administration window was observed after Finish. Hold promotion until the native launch is verified.
 
 The [capacity](adr/0038-capacity-retention.md) and [query windows](adr/0039-windowed-history.md) changes are in local testing. See [local large-file measurements](release/daily-validation.md). The Windows foreground unfiltered 30- and 60-minute runs passed on the same local build. Native platform qualification of calendar hard links and the [production checklist](release/checklist.md) remain open. No implicit migration or production qualification.

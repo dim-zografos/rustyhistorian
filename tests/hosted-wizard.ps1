@@ -73,6 +73,42 @@ function Wait-SetupPage([string]$Heading,[string]$Button){
     if ($failure){Write-Output $failure}
     throw "Unable to verify wizard page $Heading"
 }
+function Report-WindowFailure {
+    Write-Output "Interactive desktop available $([Environment]::UserInteractive)"
+    Write-Output "Launch action recorded $(Select-String -Quiet -LiteralPath $log -Pattern 'Action start [\d:]+: LaunchAdmin\.')"
+    Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion | Format-Table
+    $existing=@(Get-Process rustyhistorian-admin -ErrorAction SilentlyContinue)
+    Write-Output "Active desktop processes $($existing.Count)"
+    foreach ($process in $existing) {
+        Write-Output "Window present $($process.MainWindowHandle -ne 0) responding $($process.Responding) installed path $($process.Path -eq $desktop)"
+    }
+    # An explicit launch provides stderr that the MSI launcher cannot expose.
+    # This evidence never turns a failed launch from Finish into a pass.
+    if (!$existing.Count) {
+        $err=Join-Path $env:RUNNER_TEMP 'native-start.err'
+        $direct=Start-Process $desktop -ArgumentList ('--profile "'+$profile+'"') -PassThru -RedirectStandardError $err
+        if ($direct.WaitForExit(15000)){
+            Write-Output "Direct start exited with $($direct.ExitCode)"
+            $details=Get-Content $err -Raw -ErrorAction SilentlyContinue
+            if ($details) {
+                foreach($label in 'glutin','OpenGL','EGL','WGL','config','pixel format','context','shader','GLSL','winit','window','display','panicked','Usage:','not supported','not available','permission denied'){
+                    if($details -match [regex]::Escape($label)){Write-Output "Diagnostic marker $label"}
+                }
+                # Limit to a short graphics diagnostic. Never emit traces, profile contents or paths.
+                foreach($line in $details -split '\r?\n'){
+                    if($line -match '^(Cannot start the native console|No available GL|Failed to (create|choose|find)|OpenGL|error:)' -and
+                        $line -notmatch '[\\/]|-----|\.pem|\.key|\.json'){
+                        Write-Output $line.Substring(0,[Math]::Min(250,$line.Length))
+                    }
+                }
+            }
+        } else {
+            $direct.Refresh()
+            Write-Output "Direct window present $($direct.MainWindowHandle -ne 0) responding $($direct.Responding)"
+            [void]$direct.CloseMainWindow()
+        }
+    }
+}
 $system=Join-Path $env:SystemRoot System32
 # Limit the interactive launcher's search path to inbox Windows tools.
 $prior=$env:Path
@@ -92,10 +128,14 @@ try {
         $app=Get-Process rustyhistorian-admin -ErrorAction SilentlyContinue |
             Where-Object {$_.Path -eq $desktop -and $_.MainWindowHandle -ne 0}
     }while(!$app -and [DateTime]::UtcNow -lt $deadline)
-    if(!$app -or @($app).Count -ne 1 -or !$app.Responding){throw 'No responsive native window. Check interactive session and OpenGL.'}
     $profile=Join-Path $root 'access\admin.json'
     $probe=Start-Process $desktop -ArgumentList ('--probe "'+$profile+'"') -WindowStyle Hidden -Wait -PassThru
     if($probe.ExitCode){throw 'Installed credentials failed'}
+    Write-Output 'Installed profile and writer verified after Finish'
+    if(!$app -or @($app).Count -ne 1 -or !$app.Responding){
+        Report-WindowFailure
+        throw 'No responsive native window from Finish'
+    }
     if(!$app.CloseMainWindow() -or !$app.WaitForExit(20000) -or $app.ExitCode){throw 'Desktop did not close normally'}
     if((Get-Service RustyHistorian).Status -ne 'Running'){throw 'Service stopped with desktop'}
 } finally {
