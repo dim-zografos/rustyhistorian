@@ -12,7 +12,8 @@ test('installed service rehearsal is manual, isolated and read-only on GitHub', 
   assert.doesNotMatch(file,/self-hosted|secrets\.|pull_request|: write\b|\bpublish\b/);
   assert.match(file,/github\.ref == 'refs\/heads\/main'/);
   assert.match(file,/github\.repository == 'dim-zografos\/rustyhistorian'/);
-  assert.match(file,/github\.event\.repository\.private/);
+  assert.doesNotMatch(file,/github\.event\.repository\.private/);
+  assert.match(file,/github\.ref_protected && github\.actor == github\.repository_owner && github\.triggering_actor == github\.repository_owner/);
   for (const os of ['windows-2022','windows-2025','ubuntu-24.04']) assert(file.includes(os));
   for (const action of file.matchAll(/uses: (\S+)/g)) assert.match(action[1],/^actions\/[a-z-]+@[0-9a-f]{40}$/);
 });

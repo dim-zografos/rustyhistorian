@@ -5,7 +5,7 @@ permissions:
   contents: read
 jobs:
   assemble:
-    if: github.event_name == 'workflow_dispatch' && github.repository == 'dim-zografos/rustyhistorian' && github.ref == 'refs/heads/main' && github.event.repository.private && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'dim-zografos/rustyhistorian' && github.ref == 'refs/heads/main' && github.ref_protected && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ${{ matrix.os }}
     timeout-minutes: 100
     strategy:
@@ -36,23 +36,28 @@ jobs:
           New-Item -ItemType Directory -Path $cargo | Out-Null
           "CARGO_HOME=$cargo" | Add-Content -LiteralPath $env:GITHUB_ENV
       - run: cargo fetch --locked
+      - run: cargo fetch --manifest-path desktop/Cargo.toml --locked
       - name: Build the selected revision with remapped source paths
         shell: pwsh
         run: |
           . ./scripts/Set-ReleasePaths.ps1
           cargo build --workspace --locked --release
+          if ($LASTEXITCODE) { exit 1 }
+          cargo build --manifest-path desktop/Cargo.toml --locked --release
       - run: node examples/quickstart.mjs
       - name: Check that the ordinary Linux package still requires a public contact
         if: runner.os == 'Linux'
         run: |
           if env -u RUSTYHISTORIAN_DEB_EMAIL bash installers/linux/package.sh; then exit 1; fi
           test ! -e dist/linux
-      - name: Assemble portable Linux package
+      - name: Assemble Linux packages
         if: runner.os == 'Linux'
+        env:
+          RUSTYHISTORIAN_DEB_EMAIL: zografdimitrios@gmail.com
         run: |
           export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
-          bash installers/linux/package.sh --portable-only
-          node scripts/verify-package.mjs dist/linux --clean-paths --portable-only
+          bash installers/linux/package.sh
+          node scripts/verify-package.mjs dist/linux --clean-paths
       - name: Assemble MSI and portable Windows package
         if: runner.os == 'Windows'
         run: |
@@ -67,7 +72,7 @@ jobs:
 
   lifecycle:
     needs: assemble
-    if: always() && !cancelled() && needs.assemble.result != 'skipped' && github.event_name == 'workflow_dispatch' && github.repository == 'dim-zografos/rustyhistorian' && github.ref == 'refs/heads/main' && github.event.repository.private && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    if: always() && !cancelled() && needs.assemble.result != 'skipped' && github.event_name == 'workflow_dispatch' && github.repository == 'dim-zografos/rustyhistorian' && github.ref == 'refs/heads/main' && github.ref_protected && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     timeout-minutes: 15
     runs-on: ${{ matrix.os }}
     strategy:
@@ -95,9 +100,9 @@ jobs:
       - name: Verify the portable bundle and test the installed system unit
         if: runner.os == 'Linux'
         run: |
-          chmod u+x bundle/rustyhistorian
-          node scripts/verify-package.mjs bundle --clean-paths --portable-only
-          bash tests/hosted-linux.sh
+          chmod u+x bundle/rustyhistorian bundle/rustyhistorian-admin
+          node scripts/verify-package.mjs bundle --clean-paths
+          bash tests/hosted-linux.sh --deb
       - name: Verify the MSI bundle and test installed SCM operation
         if: runner.os == 'Windows'
         run: |

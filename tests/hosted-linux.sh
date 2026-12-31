@@ -9,7 +9,7 @@ set -euo pipefail
    ${GITHUB_TRIGGERING_ACTOR:-} == dim-zografos &&
    ${GITHUB_EVENT_NAME:-} == workflow_dispatch ]] || exit 2
 if [[ ${1:-} == --deb && $# == 1 ]]; then
-    [[ ${GITHUB_REF:-} == refs/tags/v1.0.0-rc.2 && ${GITHUB_REF_PROTECTED:-} == true ]] || exit 2
+    [[ ( ${GITHUB_REF:-} == refs/tags/v1.0.0-rc.2 || ${GITHUB_REF:-} == refs/heads/main ) && ${GITHUB_REF_PROTECTED:-} == true ]] || exit 2
     deb=bundle/rustyhistorian_1.0.0-rc.2_amd64.deb
 else
     [[ $# == 0 && ${GITHUB_REF:-} == refs/heads/main ]] || exit 2
@@ -34,13 +34,14 @@ if getent passwd rustyhistorian || getent group rustyhistorian || systemctl cat 
 lab=$(mktemp -d)
 mkdir "$lab/bin"
 tar -xzf bundle/rustyhistorian-1.0.0-rc.2-linux-x86_64.tar.gz -C "$lab/bin"
-for file in rustyhistorian "$unit"; do cmp "bundle/$file" "$lab/bin/$file"; done
+for file in rustyhistorian rustyhistorian-admin "$unit"; do cmp "bundle/$file" "$lab/bin/$file"; done
 port=$(node tests/hosted-fixture.mjs "$lab/bin/rustyhistorian" "$lab" | tail -1)
 [[ $port =~ ^[1-9][0-9]{0,4}$ ]]
 if [[ -n $deb ]]; then
     sudo -n dpkg --install "$deb"
     [[ $(dpkg-query -W -f='${Version}' rustyhistorian) == 1.0.0~rc.2-1 ]]
     cmp "$binary" bundle/rustyhistorian
+    cmp /usr/bin/rustyhistorian-admin bundle/rustyhistorian-admin
     cmp "$service" "bundle/$unit"
 else
     sudo -n install -m755 "$lab/bin/rustyhistorian" "$binary"
@@ -49,6 +50,41 @@ else
 fi
 [[ $(systemctl show -p FragmentPath --value "$unit" | xargs realpath) == "$(realpath "$service")" ]]
 if systemctl is-active --quiet "$unit"; then exit 4; fi
+if [[ -n $deb ]]; then
+    sudo -n /usr/sbin/rustyhistorian-setup "$(id -un)"
+    systemctl is-enabled "$unit"
+    test "$(systemctl show -p User --value "$unit")" = rustyhistorian
+    mkdir "$lab/access" "$lab/integration"
+    cp /etc/rustyhistorian-local/access/* "$lab/access/"
+    for file in ca.pem collector.key collector.pem; do
+        sudo -n cat "/etc/rustyhistorian-local/integration/$file" > "$lab/integration/$file"
+    done
+    /usr/bin/rustyhistorian-admin --probe "$lab/access/admin.json"
+    node tests/installed-process.mjs "$lab" seed
+    sudo -n systemctl restart "$unit"
+    node tests/installed-process.mjs "$lab" restart
+    sudo -n dpkg --install "$deb"
+    systemctl is-active "$unit"
+    cmp /etc/rustyhistorian-local/access/operator.key "$lab/access/operator.key"
+    sudo -n systemctl stop "$unit"
+    sudo -n "$binary" restore "$backup/backup-process" "$restored"
+    sudo -n chown -R rustyhistorian:rustyhistorian "$restored"
+    sudo -n install -d -m755 "$drop"
+    printf '[Service]\nExecStart=\nExecStart=%s serve %s %s/server.json\nReadWritePaths=%s\n' "$binary" "$restored" "$conf" "$restored" |
+        sudo -n tee "$drop/lab.conf" >/dev/null
+    sudo -n systemctl daemon-reload
+    sudo -n systemctl start "$unit"
+    node tests/installed-process.mjs "$lab" restore
+    sudo -n systemctl stop "$unit"
+    sudo -n unlink "$drop/lab.conf"
+    sudo -n dpkg --remove rustyhistorian
+    [[ ! -e $binary && ! -e $service && ! -e /usr/bin/rustyhistorian-admin ]]
+    for path in "$state/wal/commits.rhi" "$restored/wal/commits.rhi" "$conf/server.key" "$backup/backup-process"; do
+        sudo -n test -e "$path"
+    done
+    echo 'Native DEB initialization, restart, reinstall, restore and removal verified.'
+    exit 0
+fi
 sudo -n install -m640 -g rustyhistorian "$lab"/{server.json,server.key,server.pem,ca.pem} "$conf/"
 sudo -n install -d -o rustyhistorian -g rustyhistorian -m700 "$backup"
 sudo -n cp -a "$lab/state/." "$state/"

@@ -19,11 +19,23 @@ const data = JSON.parse(exec('cargo','metadata','--locked','--offline','--format
 const packages = new Map(data.packages.map(p => [p.id,p]));
 const edges = new Map(data.resolve.nodes.map(n => [n.id,[...new Set(n.deps.filter(d =>
   d.dep_kinds.some(k => k.kind !== 'dev')).map(d => d.pkg))]]));
+const desktop = JSON.parse(exec('cargo','metadata','--manifest-path','desktop/Cargo.toml','--locked',
+  '--offline','--format-version','1','--filter-platform',host));
+const admin = desktop.packages.find(p => p.name === 'rustyhistorian-admin');
+for(const p of desktop.packages) packages.set(p.id,p);
+for(const node of desktop.resolve.nodes) {
+  const links=node.deps.filter(d=>d.dep_kinds.some(k=>k.kind!=='dev')).map(d=>d.pkg);
+  edges.set(node.id,[...new Set([...(edges.get(node.id)??[]),...links])]);
+}
 const root = data.packages.find(p => p.name === 'rustyhistorian');
 assert.equal(root.version,'1.0.0-rc.2');
 assert.equal(root.license,'Apache-2.0');
 assert.deepEqual(root.authors,['Dimitrios Zografos']);
 const ref = ({name,version}) => 'pkg:cargo/' + name + '@' + encodeURIComponent(version);
+assert.equal(admin.version,root.version);
+assert.equal(admin.license,root.license);
+assert.deepEqual(admin.authors,root.authors);
+edges.get(root.id).push(admin.id);
 const reachable = new Set([root.id]);
 for (const id of reachable) for (const dep of edges.get(id)) reachable.add(dep);
 const ids = [...reachable].sort();
@@ -31,6 +43,7 @@ const deps = ids.filter(id => id !== root.id).map(id => packages.get(id));
 let notices = 'Cargo license and notice inventory including build dependencies.\nSee THIRD_PARTY_NOTICES.md for additional native and repository obligations.\n';
 const missing = [];
 for (const p of deps) {
+  if (p.id === admin.id) continue;
   assert(p.source === 'registry+https://github.com/rust-lang/crates.io-index' && p.license, p.name);
   const dir = dirname(p.manifest_path);
   const files = readdirSync(dir,{withFileTypes:true}).filter(f => f.isFile() &&
@@ -48,7 +61,17 @@ for (const p of deps) {
   };
   if (!files.length) {
     const key=p.name+'-'+p.version;
-    if (Object.hasOwn(supplements,key)) {
+    const apache = ['accesskit-0.25.2','gl_generator-0.14.0','khronos_api-3.1.0','profiling-1.0.18',
+      ...['ecolor','eframe','egui-wgpu','egui-winit','egui','egui_glow','egui_system_font_provider',
+        'emath','epaint'].map(name=>name+'-0.38.1')];
+    if(apache.includes(key) && ['MIT OR Apache-2.0','Apache-2.0'].includes(p.license)) {
+      notices+='Apache-2.0 selected for this distribution. Full text in LICENSE.\n';
+    } else if(key==='clipboard-win-5.5.1' && p.license==='BSL-1.0') {
+      const text=readFileSync('installers/licenses/BSL-1.0.txt','utf8').replaceAll('\r\n','\n');
+      assert.equal(createHash('sha256').update(text).digest('hex'),
+        'c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566');
+      notices+=text+'\n';
+    } else if (Object.hasOwn(supplements,key)) {
       const file=readFileSync('installers/licenses/'+key+'.txt');
       assert.equal(createHash('sha256').update(file).digest('hex'),supplements[key]);
       notices+='Upstream repository license\n'+file.toString('utf8')+'\n';
@@ -61,7 +84,7 @@ const bom = {bomFormat:'CycloneDX',specVersion:'1.5',version:1,
   metadata:{component:{type:'application',name:root.name,version:root.version,'bom-ref':ref(root),
     author:root.authors[0],licenses:[{license:{id:root.license}}]},
     properties:[{name:'rustyhistorian:target',value:host}]},
-  components:deps.map(p => ({type:'library',name:p.name,version:p.version,'bom-ref':ref(p),
+  components:deps.map(p => ({type:p.id===admin.id?'application':'library',name:p.name,version:p.version,'bom-ref':ref(p),
     purl:ref(p),licenses:[{expression:p.license.replaceAll('/',' OR ')}]})),
   dependencies:ids.map(id => ({ref:ref(packages.get(id)),dependsOn:edges.get(id).map(d => ref(packages.get(d))).sort()}))};
 assert.equal(new Set(bom.components.map(c => c.purl)).size,deps.length);
@@ -81,10 +104,11 @@ for (const source of ['docs/design/api-v2.md','THIRD_PARTY_NOTICES.md']) {
   write(basename(source),local.replace('set REPO to the source root','set REPO to this package directory')
     .replaceAll('$REPO/examples/','$REPO/'));
 }
-assert(!exec('git','status','--porcelain','--','crates/rustyhistorian','assets/brand/mark.svg','Cargo.toml','Cargo.lock','rust-toolchain.toml').trim(),
+assert(!exec('git','status','--porcelain','--','crates/rustyhistorian','desktop','assets/brand/mark.ico','assets/brand/mark.svg','Cargo.toml','Cargo.lock','rust-toolchain.toml').trim(),
   'Build with a clean runtime source tree');
 const executable=host.endsWith('msvc') ? join(out,'rustyhistorian.exe') : join(out,'../../../bin/rustyhistorian');
 assert.equal(exec(executable,'--version').trim(),'rustyhistorian '+root.version);
+const administration=join(dirname(executable),'rustyhistorian-admin'+(host.endsWith('msvc')?'.exe':''));
 const packagingHead=exec('git','rev-parse','HEAD').trim();
 const buildRevision=process.env.RUSTYHISTORIAN_BUILD_REVISION ?? packagingHead;
 assert.match(buildRevision,/^[0-9a-f]{40}$/);
@@ -92,6 +116,8 @@ if (process.env.GITHUB_ACTIONS==='true') assert.equal(buildRevision,packagingHea
 exec('git','diff','--exit-code',buildRevision,packagingHead,'--','crates','assets/brand/mark.svg','Cargo.toml','Cargo.lock','rust-toolchain.toml');
 write('build.json',JSON.stringify({version:root.version,host,compiler:exec('rustc','-vV').trim(),
   executableSha256:createHash('sha256').update(readFileSync(executable)).digest('hex'),
+  administrationSha256:createHash('sha256').update(readFileSync(administration)).digest('hex'),
+  administrationLockSha256:createHash('sha256').update(readFileSync('desktop/Cargo.lock')).digest('hex'),
   packagingHead,buildRevision,
   lockSha256:createHash('sha256').update(readFileSync('Cargo.lock')).digest('hex'),
   signed:false,distribution:distributionFor(process.env,packagingHead),scope:'Packaging checkout. Does not attest the origin of an externally supplied binary.'},null,2)+'\n');

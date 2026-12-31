@@ -22,7 +22,7 @@ Generate and review the dependency graph and SBOM for each release target. Inclu
 
 ## Desktop development build
 
-The [desktop lockfile](desktop/Cargo.lock) is independent of the service graph. The client uses egui and eframe 0.38.1 (MIT OR Apache-2.0), native platform graphics and system fonts. The QA-only screenshot encoder uses image 0.25.10. Verify the selected graphics stack, platform bindings, TLS components and native build tools for each target before bundling. Existing service inventories do not cover the desktop program.
+The [desktop lockfile](desktop/Cargo.lock) is independent of the service graph. The client uses egui and eframe 0.38.1 (MIT OR Apache-2.0), native platform graphics and system fonts. The QA-only screenshot encoder uses image 0.25.10. The native bundles include both locked Cargo graphs in the CycloneDX inventory and third-party texts. Where a desktop crate omits a separate license text, the inventory selects Apache-2.0 only for explicitly reviewed versions permitting that option. The Boost Software License for clipboard-win is reproduced from the matching license supplied with error-code 3.4.1. The installer uses Windows system APIs and the installed .NET Framework.
 
 ## Candidate packages
 

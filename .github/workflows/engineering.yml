@@ -53,6 +53,7 @@ jobs:
       - run: node --test tests/*.test.mjs benchmarks/harness/*.test.mjs
       - run: |
           bash -n installers/linux/package.sh
+          bash -n installers/linux/rustyhistorian-setup
           bash -n tests/hosted-linux.sh
           for script in installers/linux/post* installers/linux/prerm; do sh -n "$script"; done
 

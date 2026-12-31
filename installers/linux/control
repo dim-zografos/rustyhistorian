@@ -3,7 +3,8 @@ Version: 1.0.0~rc.2-1
 Architecture: amd64
 Section: database
 Priority: optional
-Depends: adduser, libc6 (>= 2.39), libgcc-s1, systemd
+Depends: adduser, libc6 (>= 2.39), libgcc-s1, systemd, openssl, util-linux
+Recommends: libgl1, libxkbcommon0, libwayland-client0, libx11-6, fonts-dejavu-core
 Description: Standalone industrial historian (unsigned release candidate)
- Native service and embedded administration console for industrial time series.
+ Native service and desktop administration console for industrial time series.
  Administrator provisioning is required before the service can be enabled.

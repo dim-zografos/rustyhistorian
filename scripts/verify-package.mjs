@@ -15,7 +15,8 @@ const portableOnly=!win && rest.length===2 && rest[1]==='--portable-only';
 assert(dir && (!rest.length || ((rest.length===1 || portableOnly) && rest[0]==='--clean-paths')));
 const base='rustyhistorian-1.0.0-rc.2-'+(win?'windows':'linux')+'-x86_64';
 const binary=win?'rustyhistorian.exe':'rustyhistorian';
-const names=['LICENSE','NOTICE','AUTHORS.md','CHANGELOG.md','THIRD_PARTY_NOTICES.md','THIRD-PARTY-LICENSES.txt','INSTALL.md','api-v2.md',
+const admin=win?'rustyhistorian-admin.exe':'rustyhistorian-admin';
+const names=[admin,'LICENSE','NOTICE','AUTHORS.md','CHANGELOG.md','THIRD_PARTY_NOTICES.md','THIRD-PARTY-LICENSES.txt','INSTALL.md','api-v2.md',
   'openapi.json','sbom.cdx.json','original.json','query.json','server.example.json','read.mjs','read.py','Read-History.ps1','build.json',binary,...(win?['Service.ps1',base+'.zip',base+'.msi']:
     ['rustyhistorian.service','copyright',base+'.tar.gz',...(portableOnly?[]:['rustyhistorian_1.0.0-rc.2_amd64.deb'])])].sort();
 assert.deepEqual(readdirSync(dir).sort(),[...names,'SHA256SUMS'].sort());
@@ -81,6 +82,11 @@ assert.equal(metadata.host,win?'x86_64-pc-windows-msvc':'x86_64-unknown-linux-gn
 assert.equal(bom.metadata.properties.find(p=>p.name==='rustyhistorian:target').value,
   win?'x86_64-pc-windows-msvc':'x86_64-unknown-linux-gnu');
 assert(bom.components.length>0);
+assert(bom.components.some(c=>c.type==='application'&&c.name==='rustyhistorian-admin'&&c.version===metadata.version));
+assert.equal(metadata.administrationSha256,createHash('sha256').update(bytes(admin)).digest('hex'));
+assert.equal(metadata.administrationLockSha256,createHash('sha256').update(readFileSync('desktop/Cargo.lock')).digest('hex'));
+const result=execFileSync(join(dir,admin),['--version'],{encoding:'utf8',windowsHide:true}).trim();
+assert.equal(result,'rustyhistorian-admin '+metadata.version);
 const refs=new Set([bom.metadata.component['bom-ref'],...bom.components.map(c=>c['bom-ref'])]);
 assert.equal(refs.size,bom.components.length+1);
 assert.deepEqual(new Set(bom.dependencies.map(e=>e.ref)),refs);

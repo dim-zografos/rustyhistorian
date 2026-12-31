@@ -14,7 +14,7 @@ test('CI diagnostics distinguish marker roots without exposing path values', () 
 });
 
 test('reject personal and runner path markers without printing their contents', () => {
-  for (const path of ['C:\\Users\\engineer\\source', 'D:/Users/worker/src', '/home/builder/a',
+  for (const path of ['C:\\Users\\engineer\\source', 'D:/Users/worker/src', 'build-home/Desktop/source/cache', '/home/builder/a',
     '/Users/reviewer/work', 'D:\\a\\product\\product\\src\\main.rs', 'D:/a/product/product/src',
     'E:\\deploy\\cache\\registry\\src', '/srv/release/builder/example']) {
     for (const encoding of ['utf8', 'utf16le']) {

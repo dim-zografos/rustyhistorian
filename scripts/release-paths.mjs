@@ -9,7 +9,7 @@ export function buildPathSignals(data, roots = [
   homedir(), process.cwd(), process.env.GITHUB_WORKSPACE, process.env.CARGO_HOME, process.env.RUSTUP_HOME
 ]) {
   const found = new Set();
-  const probes = [['home-pattern','/home/'],['users-pattern','/Users/'],
+  const probes = [['build-desktop','build-home/Desktop/'],['home-pattern','/home/'],['users-pattern','/Users/'],
     ...roots.map((root,n)=>['root-'+n,root])];
   for (const [label,root] of probes) {
     if (!root || /^(?:[a-z]:)?[\\/]+$/i.test(root)) continue;

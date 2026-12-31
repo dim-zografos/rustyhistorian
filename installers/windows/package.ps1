@@ -3,12 +3,13 @@
 # SPDX-License-Identifier: Apache-2.0
 
 [CmdletBinding()]
-param([string]$Binary='target/release/rustyhistorian.exe',[string]$Directory='dist/windows')
+param([string]$Binary='target/release/rustyhistorian.exe',[string]$Admin='desktop/target/release/rustyhistorian-admin.exe',[string]$Directory='dist/windows')
 $ErrorActionPreference = 'Stop'
 if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') { throw 'Build on x64 Windows.' }
 $out = (New-Item -ItemType Directory -Path $Directory).FullName
 $stage = (New-Item -ItemType Directory -Path ($out+'.stage')).FullName
 $base = 'rustyhistorian-1.0.0-rc.2-windows-x86_64'
+Copy-Item -LiteralPath $Admin -Destination "$stage\rustyhistorian-admin.exe"
 Copy-Item -LiteralPath $Binary -Destination "$stage\rustyhistorian.exe"
 Copy-Item -LiteralPath 'installers/windows/Service.ps1','LICENSE','CHANGELOG.md','docs/release/INSTALL.md','docs/openapi.json' -Destination $stage
 node scripts/release-inventory.mjs $stage
