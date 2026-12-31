@@ -25,6 +25,20 @@ test('Windows setup uses the installer registry for maintenance paths and checks
   for(const field of ['AppSearch','RegLocator','vcruntime140.dll','InstallLocation']) assert(text.includes(field),field);
 });
 
+test('the installed UI rehearsal is owner-only and uses a same-run package on a fresh VM',()=>{
+  for(const name of ['installed','candidate']){
+    const workflow=source('.github/workflows/'+name+'.yml');
+    assert(workflow.includes('tests/hosted-wizard.ps1'),name);
+    const wizard=workflow.split('  wizard:\n')[1].split('\n  lifecycle:')[0];
+    assert.match(wizard,/runs-on: windows-2022/);
+    assert.match(wizard,/actions\/download-artifact@[a-f0-9]{40}/);
+    assert.doesNotMatch(wizard,/self-hosted|secrets\.|: write|run-id:/);
+  }
+  const script=source('tests/hosted-wizard.ps1');
+  for(const field of ['github-hosted','GITHUB_REF_PROTECTED','GITHUB_TRIGGERING_ACTOR','workflow_dispatch',
+    'Windows Server 2022','Start-Process','CloseMainWindow','--probe']) assert(script.includes(field),field);
+});
+
 test('MSI includes native setup UI, transactional provisioning, shortcuts and rollback',()=>{
   const script=source('installers/windows/setup-tables.ps1')+source('installers/windows/wizard.ps1');
   for(const token of ['Welcome','License','Folders','Settings','Summary','Progress','Finish','Shortcut',

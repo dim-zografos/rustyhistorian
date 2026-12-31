@@ -21,6 +21,10 @@ The server build targets Windows 11, Windows Server 2022 and 2025, and Ubuntu 24
 | Inventory | `rustyhistorian-1.0.0-rc.2-windows-x86_64-sbom.cdx.json` | `rustyhistorian-1.0.0-rc.2-linux-x86_64-sbom.cdx.json` |
 | Provenance record | `rustyhistorian-1.0.0-rc.2-windows-x86_64-build.json` | `rustyhistorian-1.0.0-rc.2-linux-x86_64-build.json` |
 
+## Hosted installation results
+
+The [installed rehearsal](installed-rc2.md) verified both managed installation paths and an independent 10-signal HTTPS workload. See the table for exact rehearsal digests and limits. Both packages are unsigned. The tagged builds require independent verification.
+
 ## Private Windows build
 
 The local Windows x86-64 **server** bundle at `dist/review-windows-854da53/` was built from `854da537fc4e96887490366cbe98645a43caec13`. The expanded payloads were checked locally, with no service installation. The four checksums cover the MSI, ZIP, CycloneDX inventory and private build record. This local build is unsigned. It has no published tag or external attestation.

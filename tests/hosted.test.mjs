@@ -36,5 +36,5 @@ test('the protected tag must exercise the same-run MSI and DEB before optional a
   assert.match(lifecycle,/\.\/tests\/hosted-windows.ps1/);
   assert.doesNotMatch(lifecycle,/self-hosted|secrets\.|: write\b|--portable-only/);
   for(const os of ['windows-2022','windows-2025','ubuntu-24.04']) assert(lifecycle.includes(os));
-  assert.match(workflow,/provenance:\s+needs: \[exchange, lifecycle\]/);
+  assert.match(workflow,/provenance:\s+needs: \[exchange, lifecycle, wizard\]/);
 });
