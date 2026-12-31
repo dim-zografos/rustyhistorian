@@ -11,7 +11,7 @@ Unsigned evaluation candidate by Dimitrios Zografos. No RC2 tag, public assets o
 
 ## Candidate inventory
 
-The server build targets Windows 11, Windows Server 2022 and 2025, and Ubuntu 24.04 LTS. The following are planned delivery names. Check [local status](../STATUS.md) for what has actually been built. The native [administration client](../../desktop/README.md) has its own lockfile and target checks. Both application binaries and their combined notices and SBOM are included in the new package pipeline. Follow the [installed evaluation guide](INSTALL.md).
+The server build targets Windows 11, Windows Server 2022 and 2025, and Ubuntu 24.04 LTS. The following are planned delivery names. Check [local status](../STATUS.md) for what has actually been built. The native [administration client](../../desktop/README.md) has its own lockfile and target checks. Both application binaries and their combined notices and SBOM are included in the new package pipeline. Follow the [installed evaluation guide](INSTALL.md) and [setup decision](../adr/0043-local-setup.md).
 
 | Asset | Windows x86-64 | Ubuntu x86-64 |
 |---|---|---|

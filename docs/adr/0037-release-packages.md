@@ -1,5 +1,7 @@
 # ADR 0037 · Native payloads and deliberate service provisioning
 
+> RC1 decision. [ADR 0043](0043-local-setup.md) supersedes the package and initial provisioning behavior for RC2. The protected tag, review and distribution gates remain in force.
+
 **Decision.** Build unsigned private Windows x64 MSI and ZIP with Windows Installer, MakeCab, PowerShell and .NET. Build amd64 Debian and portable archives on native Ubuntu 24.04 with dpkg-deb and tar. Retain the same native binary in each platform's two formats. The original private build policy remains in effect for local builds.
 
 Windows Installer supports managed inventory and transactional file changes. The small [database generator](../../installers/windows/build-msi.ps1) uses the installed COM interface to avoid requiring or redistributing another installer engine. [ReadStream](https://learn.microsoft.com/en-us/windows/win32/msi/record-readstream) exposes the cabinet for a hash and extraction check. An established authoring suite would simplify validation and major upgrades at the cost of another pinned toolchain and license review. Revisit if the schema grows. ZIP alone provides no package inventory. RC.1 is MSI ProductVersion 0.99.1 and Debian 1.0.0~rc.1-1 to sort below stable 1.0.0. New candidates require new product metadata and a fresh verification cycle.

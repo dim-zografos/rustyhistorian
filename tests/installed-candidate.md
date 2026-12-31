@@ -6,14 +6,12 @@ On a manual owner dispatch of the [candidate workflow](../.github/workflows/cand
 
 ## Hosted service rehearsal
 
-The owner can dispatch the [hosted workflow](../.github/workflows/installed.yml) on private main for authorized disposable GitHub-hosted machines. It builds unsigned release-mode executables, checks the quick start and validates the package contents. Each native job downloads only a matching same-run assembly. No lab keys, service databases or backups are uploaded.
+The owner can dispatch the [hosted workflow](../.github/workflows/installed.yml) on protected main. A public pull request cannot select this environment. Only ephemeral GitHub-hosted machines run privileged steps. No lab keys, service databases or backups are uploaded.
 
-- Use the Windows Server 2025 build image for MSVC source path remapping. On Windows Server 2022 and 2025 the lab installs the same MSI under Program Files. It uses the installed service helper and LocalService, restarts through SCM, restores a backup to a separate store and removes the service and MSI. It checks that data remains.
-- On Ubuntu 24.04 the lab checks portable extraction, installs the stock system unit under a new service account and verifies systemd startup and restart. A drop-in grants access to the private backup directory. A second service start targets a separate restored store. The lab removes the service and executable. This exercise cannot qualify DEB installation.
-- Both use the synthetic installed client on loopback. A passing run covers tag metadata, original and revised VTQ, roles, both console pages, an online backup and receipt replay. It leaves boot, crash, hardware, upgrade, rollback and hostile environment tests open.
-
-The portable-only rehearsal has an explicit package and verifier option. The ordinary DEB builder still requires the approved Maintainer contact. The release workflow and download inventory require the complete platform set.
-
+- Assemble on Windows Server 2025 and exercise the same MSI on 2022 and 2025. Verify the default path on a fresh machine. On the upgrade host verify the immutable RC1 MSI by hash, provoke an invalid data path, check rollback and test the valid upgrade with a custom path. Check SCM identity and startup mode, desktop shortcuts, authenticated client probe, restart, backup and independent restore, repair, removal and reuse of the protected state.
+- Install the actual DEB on Ubuntu 24.04, run the packaged first-start helper, verify the profile, exercise systemd restart, reinstall the DEB, compare the operator key, restore a second copy, reconcile and remove the package. Verify retained operational files.
+- The [independent client](installed-process.mjs) verifies scoped access, tag lifecycle and ten synthetic signals. Four use lossless batches and six use live policies including cyclic, absolute and percentage delta, change, heartbeat, force, reconnect, an exact large integer and quality transitions. Verify both history views after a late arrival, retry, restart and restore. A focused foreground test retains coverage of explicit corrections and the embedded client.
+- Record the actual OS, commit, package digests and each outcome. The authenticated desktop probe opens no window. The runner includes developer tools. Never convert these results to an interactive clean-system, reboot or physical durability claim.
 Run only in separately authorized disposable hosts. Use one fresh native image each for Windows 11, Windows Server 2022 and 2025 x64 and Ubuntu 24.04 amd64. Record physical or VM, OS build, storage controller and write cache, filesystem and mount or volume policy, CPU, RAM, UTC clock and synchronization, package and executable digests, lockfile, service identity, storage limits and all command outcomes. Mark developer shells, WSL and foreground fixtures separately.
 
 ## Per-target evidence
