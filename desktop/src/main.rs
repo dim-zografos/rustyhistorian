@@ -30,6 +30,10 @@ fn main() -> std::process::ExitCode {
 fn run() -> client::Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let console = match args.as_slice() {
+        [flag] if flag == "--version" => {
+            println!("rustyhistorian-admin {}", env!("CARGO_PKG_VERSION"));
+            return Ok(());
+        }
         [] => app::Console::new(
             client::default_profile()
                 .filter(|p| !matches!(p.try_exists(), Ok(false)))
@@ -47,6 +51,13 @@ fn run() -> client::Result<()> {
             let result = client.probe()?;
             if client.role == client::Role::Operator {
                 settings::Draft::from_status(&result["configuration"])?;
+                let storage = &result["storage"];
+                if storage["backend"] != "native"
+                    || storage["native_wal"]["requires_recovery"] != false
+                    || storage["low_space"] != false
+                {
+                    return Err("Native writer unavailable. Check recovery and free space.".into());
+                }
             }
             println!("Local certificate and service verified.");
             return Ok(());
@@ -63,7 +74,7 @@ fn run() -> client::Result<()> {
             .with_decorations(false)
             .with_inner_size([1180., 730.])
             .with_min_inner_size([934., 530.])
-            .with_icon(eframe::egui::IconData::default()),
+            .with_icon(application_icon()),
         ..Default::default()
     };
     eframe::run_native(
@@ -75,6 +86,25 @@ fn run() -> client::Result<()> {
         }),
     )
     .map_err(|e| format!("Cannot start the native console. {e}"))
+}
+
+fn application_icon() -> eframe::egui::IconData {
+    // The single 64x64 BGRA bitmap in mark.ico is stored bottom up.
+    let ico = include_bytes!("../../assets/brand/mark.ico");
+    let rgba = ico[62..62 + 64 * 64 * 4]
+        .rchunks_exact(64 * 4)
+        .flat_map(|row| {
+            row.as_chunks::<4>()
+                .0
+                .iter()
+                .flat_map(|p| [p[2], p[1], p[0], p[3]])
+        })
+        .collect();
+    eframe::egui::IconData {
+        rgba,
+        width: 64,
+        height: 64,
+    }
 }
 
 #[test]
