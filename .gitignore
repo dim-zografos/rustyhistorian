@@ -3,6 +3,11 @@ target/
 /.local/
 /.scratch/
 /.history-limit-*/
+/.global-retention-*/
+/.calendar-history-*/
+/.daily-scale-*/
+/.links-test-*/
+/.admin-test-*/
 /.tls-rotation-*/
 /dist/
 /artifacts/

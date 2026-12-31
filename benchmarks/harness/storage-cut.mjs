@@ -12,7 +12,8 @@ import { cataloguePages, compareReceipts, summarizeStorage } from "./storage-acc
 const dataFile = "forgehistorian.sqlite3";
 const segmentPath = "catalogue/segments";
 
-async function inventory(root, destination, budget = Number.MAX_SAFE_INTEGER) {
+export async function inventory(root, destination, budget = Number.MAX_SAFE_INTEGER) {
+  const links = new Map();
   const files = { database: 0, sidecars: 0, segments: 0, walData: 0, witness: 0, other: 0 };
   let entries = 0;
   async function visit(relative = "") {
@@ -23,14 +24,27 @@ async function inventory(root, destination, budget = Number.MAX_SAFE_INTEGER) {
       assert(++entries <= 100000);
       const name = relative + entry.name;
       if (entry.isDirectory()) {
-        assert(["catalogue", segmentPath, "wal"].includes(name));
+        assert(["catalogue", segmentPath, "wal"].includes(name) || /^archive(?:\/\d{4}(?:\/\d{2})?)?$/.test(name));
         await visit(name + "/");
         continue;
       }
       assert(entry.isFile());
       const file = join(root, name);
-      const { size, nlink } = await stat(file);
-      assert.equal(nlink, 1);
+      const info = await stat(file,{bigint:true});
+      const size = Number(info.size);
+      const alias = name.startsWith("archive/");
+      if (alias || info.nlink !== 1n) {
+        assert.equal(info.nlink,2n,"Only generation/calendar pairs may share a file");
+        const id = info.dev + ":" + info.ino;
+        const pair = links.get(id) ?? new Set();
+        if (alias) assert(/^archive\/(\d{4})\/(\d{2})\/\1-\2-\d{2}-(float|signed|unsigned|boolean|text)\.parquet$/.test(name));
+        else assert(/^catalogue\/segments\/segment-\d+-\d+--?\d+-[1-5]-\d+\.parquet$/.test(name));
+        assert(!pair.has(alias));
+        pair.add(alias);
+        links.set(id,pair);
+        // Calendar names are reconstructed from the copied catalogue on open.
+        if (alias) continue;
+      }
       assert(size <= budget, "Copy exceeds stopped lab size");
       budget -= size;
       const key = name === "catalogue/" + dataFile ? "database"
@@ -43,6 +57,7 @@ async function inventory(root, destination, budget = Number.MAX_SAFE_INTEGER) {
     }
   }
   await visit();
+  for(const pair of links.values()) assert.equal(pair.size,2,'Unpaired hard link in stopped store');
   assert(files.database > 0 && files.walData > 0 && files.witness > 0);
   return files;
 }
@@ -120,19 +135,22 @@ export async function storageTrial({ binary, state, clone, run, recovered, audit
         }
         await retire();
       } else {
-        // The engine advances its bounded compaction scan 32 names at a
-        // time. After a successful replacement it restarts at the beginning.
+        // A singleton gains a calendar name without a rewrite. A consolidation
+        // replaces all selected generations with one verified output.
         let prior = await call("storage_status");
-        let empty = 0;
-        while (empty <= Math.ceil(prior.active_segments / 32)) {
+        while (true) {
           await guard();
           const replacement = await call("compact");
-          if (!replacement) { empty++; continue; }
-          empty = 0;
+          if (!replacement) break;
+          if (!replacement.retired_segments) {
+            assert.deepEqual(await call("storage_status"),prior);
+            continue;
+          }
           const overlap = await treeBytes(join(clone, segmentPath));
           const current = await call("storage_status");
-          assert.equal(current.retired_segments, 2);
-          assert.equal(current.active_segments, prior.active_segments - 1);
+          assert(replacement.retired_segments >= 2 && replacement.retired_segments <= 256);
+          assert.equal(current.retired_segments, replacement.retired_segments);
+          assert.equal(current.active_segments, prior.active_segments - replacement.retired_segments + 1);
           assert(overlap > prior.active_archive_bytes && overlap > current.active_archive_bytes);
           operations.compactions++;
           operations.rewrittenRows += replacement.rows;

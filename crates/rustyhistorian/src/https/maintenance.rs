@@ -37,20 +37,20 @@ pub(super) fn next_tick(
 
 pub(super) async fn maintain_files(
     api: Arc<Api>,
-    retention_ns: Option<i64>,
+    retention: Option<super::retention::Period>,
     compact: bool,
 ) -> Result<(), Error> {
     tokio::task::spawn_blocking(move || {
         api.with_engine(|engine| {
             engine.collect_retired()?;
             engine.collect_unreferenced()?;
-            if let Some(retention_ns) = retention_ns {
-                engine.advance_retention(retention_cutoff(retention_ns)?)?;
+            if let Some(retention) = retention {
+                engine.advance_retention(retention_cutoff(retention)?)?;
             }
             Ok(())
         })?;
 
-        if retention_ns.is_some() {
+        if retention.is_some() {
             let deadline = Instant::now() + RECLAIM_BUDGET;
             let mut retired = 0;
             for step in 0..MAX_STEPS {
@@ -58,8 +58,10 @@ pub(super) async fn maintain_files(
                     break;
                 }
                 let _reclaim = profile::span("retention_reclaim");
+                let plan = api.with_engine(|engine| engine.plan_reclamation())?;
+                let prepared = plan.prepare()?;
                 let report = api.with_engine(|engine| {
-                    let report = engine.reclaim_background()?;
+                    let report = engine.publish_reclamation(prepared)?;
                     if step + 1 == BASE_STEPS
                         && report.expired_rows > rustyhistorian::MAX_BATCH_ROWS
                     {
@@ -73,6 +75,15 @@ pub(super) async fn maintain_files(
                 api.diagnostics
                     .reclaimed_observations
                     .fetch_add(report.expired_rows as u64, Relaxed);
+                // An earlier reader may have finished while files were
+                // verified. Retry collection once at the base-pass boundary
+                // under a separate writer acquisition. Live pins still win.
+                if step + 1 == BASE_STEPS
+                    && retired >= RETIRED_HIGH_WATER
+                    && Instant::now() < deadline
+                {
+                    retired -= api.with_engine(|engine| engine.collect_retired())? as i64;
+                }
                 if !continue_reclaim(step + 1, retired, report) {
                     break;
                 }
@@ -81,19 +92,22 @@ pub(super) async fn maintain_files(
 
         if compact {
             let _compact = profile::span("segment_compaction");
-            api.with_engine(|engine| {
-                if let Some(report) = engine.compact_segments()? {
-                    let counters = &api.diagnostics;
-                    counters.compactions.fetch_add(1, Relaxed);
-                    counters
-                        .compacted_observations
-                        .fetch_add(report.rows as u64, Relaxed);
-                    counters
-                        .compacted_input_segments
-                        .fetch_add(report.retired_segments as u64, Relaxed);
+            if let Some(plan) = api.with_engine(|engine| engine.plan_background_consolidation())? {
+                let prepared = plan.prepare()?;
+                let report = api.with_engine(|engine| engine.publish_consolidation(prepared))?;
+                // Publishing a calendar alias for a singleton rewrites no rows.
+                if report.retired_segments == 0 {
+                    return Ok(());
                 }
-                Ok(())
-            })?;
+                let counters = &api.diagnostics;
+                counters.compactions.fetch_add(1, Relaxed);
+                counters
+                    .compacted_observations
+                    .fetch_add(report.rows as u64, Relaxed);
+                counters
+                    .compacted_input_segments
+                    .fetch_add(report.retired_segments as u64, Relaxed);
+            }
         }
         Ok(())
     })

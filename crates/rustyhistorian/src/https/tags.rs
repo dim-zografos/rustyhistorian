@@ -9,7 +9,10 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use rustyhistorian::{SourceId, TagDefinition, TagId, TagMetadata, TagRevision, ValueKind};
+use rustyhistorian::{
+    Engine, Error, RecordingPolicy, SourceId, TagDefinition, TagId, TagMetadata, TagRevision,
+    ValueKind,
+};
 use serde::{Deserialize, Serialize};
 
 use super::{Api, ApiError, config::Principal, wire::Decimal};
@@ -30,11 +33,13 @@ enum Action {
         source: Decimal<i64>,
         kind: ValueKind,
         metadata: TagMetadata,
+        recording: Option<RecordingPolicy>,
     },
     Update {
         tag: Decimal<i64>,
         expected_revision: Decimal<i64>,
         metadata: TagMetadata,
+        recording: Option<RecordingPolicy>,
     },
     Retire {
         tag: Decimal<i64>,
@@ -54,13 +59,16 @@ struct Revision {
     definition: Definition,
     revision: Decimal<i64>,
     metadata: TagMetadata,
+    recording: RecordingPolicy,
     retired: bool,
     changed_ns: Option<Decimal<i64>>,
 }
 
-impl From<TagRevision> for Revision {
-    fn from(entry: TagRevision) -> Self {
-        Self {
+impl Revision {
+    fn read(engine: &Engine, entry: TagRevision) -> Result<Self, Error> {
+        let recording = engine.recording(entry.definition.id, Some(entry.revision))?;
+        Ok(Self {
+            recording,
             definition: Definition {
                 id: Decimal(entry.definition.id.0),
                 source: Decimal(entry.definition.source.0),
@@ -70,7 +78,7 @@ impl From<TagRevision> for Revision {
             metadata: entry.metadata,
             retired: entry.retired,
             changed_ns: entry.changed_ns.map(Decimal),
-        }
+        })
     }
 }
 
@@ -95,8 +103,8 @@ pub(super) async fn administer(
                     let tags = engine
                         .find_tags(&contains, max_rows)?
                         .into_iter()
-                        .map(Revision::from)
-                        .collect();
+                        .map(|r| Revision::read(engine, r))
+                        .collect::<Result<Vec<_>, _>>()?;
                     return Ok(Json(Matches { tags }).into_response());
                 }
                 Action::Read { tag, revision } => (
@@ -108,6 +116,7 @@ pub(super) async fn administer(
                     source,
                     kind,
                     metadata,
+                    recording,
                 } => {
                     let definition = TagDefinition {
                         id: TagId(tag.0),
@@ -116,16 +125,21 @@ pub(super) async fn administer(
                     };
                     (
                         StatusCode::CREATED,
-                        engine.create_tag(definition, metadata)?,
+                        engine.create_configured_tag(
+                            definition,
+                            metadata,
+                            recording.unwrap_or_default(),
+                        )?,
                     )
                 }
                 Action::Update {
                     tag,
                     expected_revision,
                     metadata,
+                    recording,
                 } => (
                     StatusCode::OK,
-                    engine.update_tag(TagId(tag.0), expected_revision.0, metadata)?,
+                    engine.configure_tag(TagId(tag.0), expected_revision.0, metadata, recording)?,
                 ),
                 Action::Retire {
                     tag,
@@ -135,7 +149,7 @@ pub(super) async fn administer(
                     engine.retire_tag(TagId(tag.0), expected_revision.0)?,
                 ),
             };
-            Ok((status, Json(Revision::from(revision))).into_response())
+            Ok((status, Json(Revision::read(engine, revision)?)).into_response())
         })
         .map_err(ApiError::from)
     })

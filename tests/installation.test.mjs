@@ -1,0 +1,36 @@
+// Copyright 2026 Dimitrios Zografos
+// SPDX-License-Identifier: Apache-2.0
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const source = path => readFileSync(path,'utf8');
+
+test('Administration ships in both locked native builds, the SBOM and all verified packages',()=>{
+  for (const file of ['installers/windows/package.ps1','installers/linux/package.sh',
+    'scripts/release-inventory.mjs','scripts/verify-package.mjs']) {
+    assert(source(file).includes('rustyhistorian-admin'),file);
+  }
+  for(const name of ['installed','candidate']){
+    const workflow=source('.github/workflows/'+name+'.yml');
+    assert(workflow.includes('cargo build --manifest-path desktop/Cargo.toml --locked --release'),name);
+    assert(workflow.includes('bash tests/hosted-linux.sh --deb'));
+  }
+  const main=source('desktop/src/main.rs');
+  for(const signal of ['requires_recovery','low_space','backend','--version']) assert(main.includes(signal));
+});
+
+test('Windows setup uses the installer registry for maintenance paths and checks prerequisites',()=>{
+  const text=source('installers/windows/setup-tables.ps1');
+  for(const field of ['AppSearch','RegLocator','vcruntime140.dll','InstallLocation']) assert(text.includes(field),field);
+});
+
+test('MSI includes native setup UI, transactional provisioning, shortcuts and rollback',()=>{
+  const script=source('installers/windows/setup-tables.ps1')+source('installers/windows/wizard.ps1');
+  for(const token of ['Welcome','License','Folders','Settings','Summary','Progress','Finish','Shortcut',
+    'InstallUISequence','RemoveExistingProducts','UserSID','Rollback','3074','3330']) assert(script.includes(token),token);
+  const setup=source('installers/windows/Setup.cs')+source('installers/windows/Lifecycle.cs');
+  assert(!/cmd\.exe|powershell|openssl|Directory\.Delete|File\.Delete/i.test(setup));
+  for (const token of ['127.0.0.1','SetAccessRuleProtection','ReparsePoint','--probe','LocalService',
+    'CertificateRequest','check-config','register_source','AvailableFreeSpace']) assert(setup.includes(token),token);
+});

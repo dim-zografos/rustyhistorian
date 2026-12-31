@@ -15,16 +15,5 @@
 #values summary { cursor: pointer; color: var(--green); }
 #values .changed { background: #fff6ef; }
 #values .changed td:last-child, #values .invalid { color: var(--accent); }
-#trend { margin-bottom: 18px; }
-.legend { display: flex; gap: 15px; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
-.legend span { font-weight: 600; display: flex; align-items: center; gap: 6px; color: var(--green); }
-.legend span + span { color: var(--accent); }
-.legend span::before { content: ""; border: 2px solid currentColor; border-radius: 50%; width: 7px; height: 7px; }
-.legend span + span::before { background: currentColor; width: 5px; height: 5px; }
-#plot { display: block; width: 100%; max-height: 280px; margin-top: 10px; }
-#plot text { fill: var(--muted); font: 12px "Segoe UI", sans-serif; }
-#plot line { stroke: var(--line); }
-#plot .original { fill: none; stroke: var(--green); stroke-width: 1.5px; }
-#plot .latest { fill: var(--accent); }
 @media (max-width: 1070px) { #history-query { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 760px) { #history-query { grid-template-columns: 1fr; } }

@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   packages:
-    if: github.event_name == 'workflow_dispatch' && github.repository == 'dim-zografos/rustyhistorian' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.ref == 'refs/tags/v1.0.0-rc.1' && github.ref_protected
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'dim-zografos/rustyhistorian' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.ref == 'refs/tags/v1.0.0-rc.2' && github.ref_protected
     environment: candidate-review
     timeout-minutes: 180
     strategy:
@@ -48,11 +48,14 @@ jobs:
           New-Item -ItemType Directory -Path $cargo | Out-Null
           "CARGO_HOME=$cargo" | Add-Content -LiteralPath $env:GITHUB_ENV
       - run: cargo fetch --locked
+      - run: cargo fetch --manifest-path desktop/Cargo.toml --locked
       - name: Build with remapped Rust and native source paths
         shell: pwsh
         run: |
           . ./scripts/Set-ReleasePaths.ps1
           cargo build --workspace --locked --release
+          if ($LASTEXITCODE) { exit 1 }
+          cargo build --manifest-path desktop/Cargo.toml --locked --release
       - run: node scripts/check-docs.mjs
       - run: node scripts/api-contract.mjs
       - run: node examples/quickstart.mjs
@@ -60,6 +63,7 @@ jobs:
         if: runner.os == 'Linux'
         run: node examples/quickstart.mjs ${{ matrix.binary }} openssl --clients
       - run: node tests/service-fixture-smoke.mjs ${{ matrix.binary }}
+      - run: node tests/global-retention.mjs ${{ matrix.binary }}
       - run: node tests/history-file-limit.mjs ${{ matrix.binary }}
       - run: node tests/installed-client-smoke.mjs ${{ matrix.binary }}
       - run: node tests/tls-rotation.mjs ${{ matrix.binary }}
@@ -133,7 +137,7 @@ jobs:
           name: exchange-${{ matrix.source }}-${{ github.sha }}
           path: incoming
       - if: runner.os == 'Linux'
-        run: chmod u+x candidate/rustyhistorian
+        run: chmod u+x candidate/rustyhistorian candidate/rustyhistorian-admin
       - run: node scripts/verify-package.mjs candidate --clean-paths
       - name: Verify backup produced on the other operating system
         run: node tests/native-backup-exchange.mjs verify ${{ matrix.binary }} incoming restored
@@ -168,7 +172,7 @@ jobs:
       - name: Verify the DEB and test the installed system unit
         if: runner.os == 'Linux'
         run: |
-          chmod u+x bundle/rustyhistorian
+          chmod u+x bundle/rustyhistorian bundle/rustyhistorian-admin
           node scripts/verify-package.mjs bundle --clean-paths
           bash tests/hosted-linux.sh --deb
       - name: Verify the MSI bundle and test installed SCM operation
@@ -180,7 +184,7 @@ jobs:
 
   provenance:
     needs: [exchange, lifecycle]
-    if: inputs.attest && github.ref == 'refs/tags/v1.0.0-rc.1' && github.ref_protected
+    if: inputs.attest && github.ref == 'refs/tags/v1.0.0-rc.2' && github.ref_protected
     environment: candidate-attestation
     permissions:
       contents: read
@@ -212,4 +216,5 @@ jobs:
           subject-path: |
             delivery/*
             candidate/rustyhistorian${{ matrix.platform == 'windows' && '.exe' || '' }}
+            candidate/rustyhistorian-admin${{ matrix.platform == 'windows' && '.exe' || '' }}
           create-storage-record: false

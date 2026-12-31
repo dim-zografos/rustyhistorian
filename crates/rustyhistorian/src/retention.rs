@@ -1,7 +1,7 @@
 // Copyright 2026 Dimitrios Zografos
 // SPDX-License-Identifier: Apache-2.0
 
-use crate::{Error, Measurement};
+use crate::Error;
 use rusqlite::Connection;
 use serde::Serialize;
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
@@ -39,15 +39,15 @@ pub(crate) fn advance(connection: &Connection, proposed: i64) -> Result<i64, Err
     }
 }
 
-pub(crate) fn expire_native(
+/// Call only after every removed row was verified against this cutoff.
+pub(crate) fn expire_count(
     tx: &rusqlite::Transaction<'_>,
-    rows: &[Measurement],
+    n: i64,
     cutoff: i64,
 ) -> Result<(), Error> {
-    if rows.iter().any(|r| r.event.event_time.unix_nanos >= cutoff) || state(tx)?.0 != cutoff {
-        return Err(Error::Integrity("expiry crosses retention cutoff"));
+    if n <= 0 || state(tx)?.0 != cutoff {
+        return Err(Error::Integrity("invalid expiry count or cut"));
     }
-    let n = rows.len() as i64;
     if tx.execute(
         "UPDATE journal_state SET events=events-?1 WHERE singleton=1 AND events>=?1",
         [n],

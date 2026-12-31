@@ -17,5 +17,11 @@ if [ "$1" = configure ]; then
     install -d -o root -g rustyhistorian -m 0750 /etc/rustyhistorian
     install -d -o rustyhistorian -g rustyhistorian -m 0700 /var/lib/rustyhistorian
     if [ -d /run/systemd/system ]; then systemctl daemon-reload; fi
-    echo 'Confirm configuration, credentials and recovery before enabling or restarting rustyhistorian.service.'
+    if [ -f /etc/rustyhistorian/server.json ] && [ -d /run/systemd/system ] &&
+        systemctl is-enabled --quiet rustyhistorian.service; then
+        runuser -u rustyhistorian -- /usr/bin/rustyhistorian check-config /etc/rustyhistorian/server.json
+        systemctl start rustyhistorian.service
+    else
+        echo 'Fresh installation only: run sudo rustyhistorian-setup LOGIN to initialize and enable the local historian.'
+    fi
 fi

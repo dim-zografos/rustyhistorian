@@ -14,9 +14,15 @@ The exact sample-aggregate accumulator uses `num-bigint` 0.5.1 (MIT OR Apache-2.
 
 The HTTPS interface uses Axum 0.8.9, Hyper 1.13.1 and Hyper-util 0.1.22 (MIT), Rustls 0.23.49 (Apache-2.0 OR ISC OR MIT) and Tokio-rustls 0.26.6 (MIT OR Apache-2.0). The provider uses `aws-lc-rs` 1.20.0 (ISC AND (Apache-2.0 OR ISC)) with `aws-lc-sys` 0.48.0. Preserve the applicable AWS-LC and bundled native licenses and source notices for the actual build, including any assembler object provenance. The integration test uses rcgen 0.14.12 (MIT OR Apache-2.0) to generate ephemeral certificate fixtures. [Axum source](https://docs.rs/crate/axum/0.8.9) · [Hyper release](https://github.com/hyperium/hyper/releases/tag/v1.13.1) · [Rustls source](https://docs.rs/crate/rustls/0.23.49) · [AWS-LC sys package](https://docs.rs/crate/aws-lc-sys/0.48.0)
 
+Free-space checks use `fs4` 1.1.1 and UTC retention arithmetic uses `time` 0.3.55. Both are dual-licensed MIT OR Apache-2.0. Default features are disabled for these direct dependencies.
+
 Native service lifecycle uses `windows-service` 0.8.1 on Windows and `sd-notify` 0.5.0 on Linux, both MIT OR Apache-2.0. [Windows service package](https://crates.io/crates/windows-service/0.8.1) · [systemd notification package](https://crates.io/crates/sd-notify/0.5.0)
 
 Generate and review the dependency graph and SBOM for each release target. Include the applicable license and notice texts, copyright notices and native bundled libraries in the release artifact as required. Keep the development-only dependency probe and tools identifiable in a separate inventory. See the [commercial dependency policy](docs/dependency-policy.md).
+
+## Desktop development build
+
+The [desktop lockfile](desktop/Cargo.lock) is independent of the service graph. The client uses egui and eframe 0.38.1 (MIT OR Apache-2.0), native platform graphics and system fonts. The QA-only screenshot encoder uses image 0.25.10. The native bundles include both locked Cargo graphs in the CycloneDX inventory and third-party texts. Where a desktop crate omits a separate license text, the inventory selects Apache-2.0 only for explicitly reviewed versions permitting that option. The Boost Software License for clipboard-win is reproduced from the matching license supplied with error-code 3.4.1. The installer uses Windows system APIs and the installed .NET Framework.
 
 ## Candidate packages
 

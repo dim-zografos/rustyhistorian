@@ -299,6 +299,32 @@ fn segmented_wal_https_keeps_the_same_receipts_authorization_and_backup_cut() {
     assert_eq!(summary["new_store_default"], "native");
     assert!(summary["expected_backend"].is_null());
     let mut guarded: Json = serde_json::from_slice(&fs::read(&config).unwrap()).unwrap();
+    for (period, valid) in [
+        (json!({"retention_months":1}), true),
+        (json!({"retention_years":10}), true),
+        (json!({"retention_seconds":60}), true),
+        (json!({"retention_years":0}), false),
+        (json!({"retention_months":1,"retention_years":10}), false),
+    ] {
+        let mut candidate = guarded.clone();
+        for (k, v) in period.as_object().unwrap() {
+            candidate[k] = v.clone();
+        }
+        let path = root.join("retention-check.json");
+        fs::write(&path, candidate.to_string()).unwrap();
+        let checked = Command::new(env!("CARGO_BIN_EXE_rustyhistorian"))
+            .arg("check-config")
+            .arg(path)
+            .output()
+            .unwrap();
+        assert_eq!(checked.status.success(), valid);
+        if valid {
+            let response: Json = serde_json::from_slice(&checked.stdout).unwrap();
+            for (k, v) in period.as_object().unwrap() {
+                assert_eq!(response[k], *v);
+            }
+        }
+    }
     guarded["expected_backend"] = json!("native");
     let mismatch = root.join("mismatch.json");
     fs::write(&mismatch, guarded.to_string()).unwrap();
@@ -403,6 +429,10 @@ fn segmented_wal_https_keeps_the_same_receipts_authorization_and_backup_cut() {
         let (status, metrics) = request(&monitor, address, monitor_path, None).await.unwrap();
         assert_eq!(status, 200);
         assert_eq!(metrics["storage"]["backend"], backend);
+        assert!(metrics["configuration"]["retention_months"].is_null());
+        assert_eq!(metrics["storage"]["recovery_reserve_bytes"], "268435456");
+        assert!(metrics["storage"]["available_bytes"].as_str().unwrap().parse::<u64>().unwrap()>0);
+        assert_eq!(metrics["storage"]["low_space"],false);
         assert_eq!(metrics["load"]["queued_ingest_batches"], 0);
         assert_eq!(metrics["load"]["max_engine_waiters"], 2);
         assert_eq!(metrics["load"]["max_engine_jobs"], 4);

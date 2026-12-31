@@ -232,6 +232,7 @@ pub(crate) fn eligible(m: &Measurement, revision: Option<i64>) -> bool {
 const MASK_LIMIT: usize = 4096;
 const MASK_SCAN_LIMIT: usize = 4 * MASK_LIMIT;
 
+#[derive(Clone)]
 pub(crate) struct Visibility {
     pub version: HistoryVersion,
     changes: Vec<(i64, Option<CommitPosition>)>,

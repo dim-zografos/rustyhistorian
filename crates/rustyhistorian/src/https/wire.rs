@@ -59,6 +59,13 @@ pub(super) enum Query {
         #[serde(default)]
         version: rustyhistorian::HistoryVersion,
     },
+    Intervals {
+        tag: Decimal<i64>,
+        range: WireRange,
+        width_ns: Decimal<i64>,
+        #[serde(default)]
+        version: rustyhistorian::HistoryVersion,
+    },
     Aggregate {
         tag: Decimal<i64>,
         range: WireRange,
@@ -80,6 +87,7 @@ impl Query {
             | Self::Latest { tag, .. }
             | Self::TimeWeighted { tag, .. }
             | Self::Interpolated { tag, .. }
+            | Self::Intervals { tag, .. }
             | Self::Aggregate { tag, .. } => principal.can_read(TagId(tag.0)),
         }
     }
@@ -140,6 +148,9 @@ pub(super) enum QueryResponse {
         covered_ns: Decimal<u64>,
         invalid_ns: Decimal<u64>,
         missing_ns: Decimal<u64>,
+    },
+    Intervals {
+        buckets: Vec<Interval>,
     },
     Aggregate(Box<Aggregate>),
 }
@@ -202,6 +213,40 @@ impl From<NumericAggregate> for Aggregate {
             minimum: stats.minimum.map(Into::into),
             maximum: stats.maximum.map(Into::into),
             average: stats.average,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub(super) struct Interval {
+    range: WireRange,
+    status: AggregateStatus,
+    count: Decimal<u64>,
+    good: Decimal<u64>,
+    uncertain: Decimal<u64>,
+    bad: Decimal<u64>,
+    unknown: Decimal<u64>,
+    first: Option<Observation>,
+    last: Option<Observation>,
+    minimum: Option<Observation>,
+    maximum: Option<Observation>,
+    average: Option<f64>,
+}
+impl From<rustyhistorian::Interval> for Interval {
+    fn from(b: rustyhistorian::Interval) -> Self {
+        Self {
+            range: b.range.into(),
+            status: b.status,
+            count: Decimal(b.count),
+            good: Decimal(b.good),
+            uncertain: Decimal(b.uncertain),
+            bad: Decimal(b.bad),
+            unknown: Decimal(b.unknown),
+            first: b.first.map(Into::into),
+            last: b.last.map(Into::into),
+            minimum: b.minimum.map(Into::into),
+            maximum: b.maximum.map(Into::into),
+            average: b.average,
         }
     }
 }

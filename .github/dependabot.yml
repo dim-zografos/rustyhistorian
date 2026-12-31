@@ -4,6 +4,7 @@ updates:
     directories:
       - "/"
       - "/tools/compatibility"
+      - "/desktop"
     schedule:
       interval: monthly
     open-pull-requests-limit: 3

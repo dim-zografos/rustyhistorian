@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=RustyHistorian Administration
+Exec=/usr/bin/rustyhistorian-admin --profile /etc/rustyhistorian-local/access/admin.json
+Icon=rustyhistorian
+Categories=System;Utility;
+Terminal=false

@@ -225,7 +225,7 @@ pub struct RawSnapshot {
     pub(crate) mode: ReadMode,
     pub(crate) visible_sequence: i64,
     pub(crate) after: Option<RawCursor>,
-    pub(crate) files: Vec<ArchivedFile>,
+    pub(crate) files: crate::segments::FileSelection,
     pub(crate) recent: RecordBatch,
     pub(crate) _permit: ReadPin,
 }
@@ -263,8 +263,33 @@ impl RawSnapshot {
         })
     }
 
-    async fn read(self, control: &QueryControl) -> Result<Vec<Measurement>, Error> {
+    async fn read(mut self, control: &QueryControl) -> Result<Vec<Measurement>, Error> {
         let _execution = profile::span("query_execution");
+        loop {
+            control.check()?;
+            let rows = self.read_window(control, &self.files.window).await?;
+            // Only a full sorted result (including the pagination lookahead)
+            // permits pruning. A raw max_rows+1 must still fail explicitly.
+            let boundary = if rows.len() == self.mode.fetch_rows() as usize {
+                rows.last().map(|r| r.event.event_time.unix_nanos)
+            } else {
+                None
+            };
+            control.check()?;
+            if !self.files.advance(boundary)? {
+                return Ok(rows);
+            }
+            // TopK(A union B) = TopK(TopK(A) union B), with the same
+            // visibility predicate and strict commit-position tie breaker.
+            self.recent = columnar::batch(self.kind, &rows)?;
+        }
+    }
+
+    async fn read_window(
+        &self,
+        control: &QueryControl,
+        files: &[ArchivedFile],
+    ) -> Result<Vec<Measurement>, Error> {
         let context_setup = profile::span("datafusion_context");
         let memory = Arc::new(GreedyMemoryPool::new(QUERY_MEMORY));
         let disks = DiskManagerBuilder::default().with_mode(DiskManagerMode::Disabled);
@@ -279,13 +304,18 @@ impl RawSnapshot {
             .with_parquet_pruning(true);
         let context = SessionContext::new_with_config_rt(config, Arc::new(runtime));
         let schema = self.recent.schema();
-        let mut frame = context.read_batch(self.recent)?;
+        let mut frame = context.read_batch(self.recent.clone())?;
         drop(context_setup);
-        if !self.files.is_empty() {
+        if let [file] = files
+            && let Some(group) = file.single_group(self.kind, self.tag, self.range)?
+        {
+            control.check()?;
+            frame = frame.union(context.read_batch(group)?)?;
+        } else if !files.is_empty() {
             let paths = {
                 let _verification = profile::span("query_segment_verification");
-                let mut paths = Vec::with_capacity(self.files.len());
-                for file in &self.files {
+                let mut paths = Vec::with_capacity(files.len());
+                for file in files {
                     control.check()?;
                     paths.push(file.checked_path()?);
                 }
@@ -326,7 +356,7 @@ impl RawSnapshot {
             predicate = predicate.and(later_key);
         }
         // Apply the same captured visibility as the recent index before TopK.
-        predicate = predicate.and(history_predicate(self.visibility));
+        predicate = predicate.and(history_predicate(self.visibility.clone()));
         let ascending = self.mode.ascending();
         let frame = frame
             .filter(predicate)?
@@ -422,18 +452,11 @@ impl crate::Engine {
             return Err(Error::Capacity("combined multi_raw row budget"));
         }
         let mut snapshots = Vec::with_capacity(series.len());
-        let mut bytes = 0;
-        let mut files = 0;
         let mut recent = 0;
         for (tag, version) in series {
             let one = self.raw_version_snapshot(tag, range, max_rows_per_tag, version)?;
-            files += one.files.len();
-            bytes += one.files.iter().map(|f| f.bytes).sum::<i64>();
             recent += one.recent.get_array_memory_size();
-            if files > crate::segments::MAX_SELECTED_FILES
-                || bytes > crate::segments::MAX_SELECTED_FILE_BYTES
-                || recent > QUERY_MEMORY
-            {
+            if recent > QUERY_MEMORY {
                 return Err(Error::Capacity("combined multi_raw scan budget"));
             }
             snapshots.push(one);

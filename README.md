@@ -7,7 +7,7 @@
 
 **Open-source industrial historian built in Rust.**
 
-[![Candidate 1.0.0-rc.1](assets/badges/version.svg)](CHANGELOG.md)
+[![Candidate 1.0.0-rc.2](assets/badges/version.svg)](CHANGELOG.md)
 [![HTTPS API v2 with mutual TLS](assets/badges/api.svg)](docs/design/api-v2.md)
 [![Apache-2.0](assets/badges/license.svg)](LICENSE)
 
@@ -70,7 +70,7 @@ The native application connects to a local service over mutual TLS using a per-u
 | [![Free space, reserve and global calendar retention](docs/images/desktop-storage.png)](docs/images/desktop-storage.png) | [![Request a consistent backup by name](docs/images/desktop-backup.png)](docs/images/desktop-backup.png) |
 | Review the active cutoff and prepare a settings draft. | Save a consistent copy while writes continue. |
 
-[Tour all nine screens](docs/desktop-preview.md) · [Work through a 0.5% steam flow threshold](docs/desktop-preview.md#choose-when-to-record)
+[Tour all nine screens](docs/desktop-preview.md) · [Work through a 0.5% steam flow threshold](docs/desktop-preview.md#choose-when-to-record) · [Build the native client](desktop/README.md)
 
 ## Architecture
 
@@ -97,15 +97,17 @@ flowchart TD
 
 Download the [v1.0.0-rc.1 packages, checksums and SBOMs](https://github.com/dim-zografos/rustyhistorian/releases/tag/v1.0.0-rc.1) from GitHub Releases. Follow the [verification instructions](docs/release/draft.md#download-inventory) before installation. Windows binaries have no Authenticode signature.
 
-| Native x86-64 target | Install | Verification so far |
+| Native x86-64 target | Install | Earlier RC1 verification |
 |---|---|---|
 | Windows 11 | [MSI or portable ZIP](docs/release/INSTALL.md#windows) | Foreground runtime and extracted payloads verified. Installed SCM checks pending. |
 | Windows Server 2022 and 2025 | [Windows service](docs/release/INSTALL.md#windows) | MSI, SCM restart, restore and uninstall tested on hosted VMs. |
 | Ubuntu 24.04 LTS | [DEB or portable tarball](docs/release/INSTALL.md#ubuntu) | Portable bundle and systemd tested on a hosted VM. See the release notes for the DEB run. |
 
-Provision a protected store, server certificate and role-specific client identities before enabling startup. An MSI installs the files. The administrator registers the service separately. See [configuration and recovery](docs/operations.md) before upgrading an existing deployment.
+**RC2 installation preview** · The new Windows MSI includes native Administration, sets up a local certificate profile and registers the service. The Ubuntu DEB includes a one-time setup command. Follow [installation and first measurement](docs/release/INSTALL.md#first-measurement) for the RC2 checkout. For RC1, use its bundled instructions and provision the service manually. See [upgrade and recovery](docs/operations.md) before touching an existing deployment.
 
 ## Integrate a collector
+
+The RC2 preview adds opt-in [live recording](docs/design/api-v2.md#live-recording) and [numeric intervals](docs/design/api-v2.md#numeric-intervals). The ordinary batch endpoint below stays lossless.
 
 A collector authorized for source 1 can write to a provisioned float tag with ID 8. Use a separate reader identity for the query. Send 64-bit identifiers and nanoseconds as decimal strings.
 
@@ -151,6 +153,8 @@ The range includes its start and excludes its end. Without a correction, both ve
 [Client examples in curl, Python, JavaScript and PowerShell](docs/design/api-v2.md#client-examples) · [Store & Forward](docs/design/api-v2.md#collector-store--forward) · [Limits and errors](docs/design/api-v2.md#failures-and-retries)
 
 ## Measured performance
+
+**Local RC2 verification.** The same Windows foreground build passed the [unfiltered half hour](docs/release/daily-validation.md#audited-30-minutes-on-the-revised-windows-executable) and [hour](docs/release/daily-validation.md#audited-hour-on-the-revised-windows-executable) with independent replay at 30,124.46 and 30,124.73 new durable observations/s. The hour used 1,000 tags and a 15-second retention window. After compaction, 421,359 retained observations occupied 5.40 Parquet bytes and 6.00 total logical bytes each. A [separate large-file fixture](docs/release/daily-validation.md#one-retained-file-over-1-gib-on-the-packaged-server) measured text data, late replacement and recovery. These tests cover the local executable only.
 
 **RC1 engineering measurements**
 

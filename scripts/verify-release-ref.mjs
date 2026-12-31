@@ -15,7 +15,7 @@ export function verifyReleaseRef(env,head) {
   assert.equal(env.GITHUB_REF_PROTECTED,'true','Protect the candidate tag before dispatch');
   const cargo=readFileSync('crates/rustyhistorian/Cargo.toml','utf8');
   const version=cargo.match(/^version = "([^"]+)"\r?$/m)?.[1];
-  assert.equal(version,'1.0.0-rc.1','Review the release gate before changing the version');
+  assert.equal(version,'1.0.0-rc.2','Review the release gate before changing the version');
   assert.equal(JSON.parse(readFileSync('docs/openapi.json','utf8')).info.version,version);
   assert.equal(env.GITHUB_REF,'refs/tags/v'+version,'Expected an exact candidate tag');
   assert.match(head,/^[a-f0-9]{40}$/);

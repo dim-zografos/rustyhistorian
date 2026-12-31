@@ -120,6 +120,9 @@ fn worker() {
     }
     let mut engine = Engine::open(&root, Limits::default()).unwrap();
     match stage.as_deref() {
+        Ok("live_intent" | "live_published") => {
+            engine.ingest_live(live_request()).unwrap();
+        }
         Ok("archive_sync_error") => {
             assert!(matches!(engine.flush(), Err(Error::Io(_))));
             return;
@@ -141,7 +144,7 @@ fn worker() {
         Ok("inside_native_expiry" | "after_native_expiry") => {
             engine.reclaim_background().unwrap();
         }
-        Ok("before_compact_commit" | "after_compact_commit") => {
+        Ok("before_compact_commit" | "after_compact_commit" | "daily_staged") => {
             engine.compact_segments().unwrap();
         }
         Ok("before_tag_update") => {
@@ -196,6 +199,16 @@ fn native_wal_worker(root: &Path, stage: &str) {
     }
     let result = journal.ingest_group(vec![batch("native-current", 2), batch("native-late", 0)]);
     match stage {
+        "native_space_reserve" => {
+            assert!(matches!(result, Err(Error::DiskFull)));
+            assert_eq!(journal.raw(TAG, RANGE, 4).unwrap().len(), 1);
+            assert!(journal.ingest(batch("observed", 1)).unwrap()[0].replayed);
+            assert!(matches!(
+                journal.ingest(batch("new", 2)),
+                Err(Error::DiskFull)
+            ));
+            return;
+        }
         "native_wal_error" | "native_witness_error" => assert!(matches!(result, Err(Error::Io(_)))),
         "native_wal_disk_full" => assert!(matches!(result, Err(Error::DiskFull))),
         _ => panic!("worker did not encounter the requested native journal checkpoint: {stage}"),
@@ -246,6 +259,7 @@ fn native_wal_recovers_rotation_and_both_phases_of_the_commit() {
 #[test]
 fn native_wal_does_not_publish_a_failed_sync_or_disk_full_as_success() {
     for stage in [
+        "native_space_reserve",
         "native_wal_error",
         "native_wal_disk_full",
         "native_witness_error",
@@ -274,6 +288,12 @@ fn native_wal_does_not_publish_a_failed_sync_or_disk_full_as_success() {
         assert_eq!(replay.position, first.position);
         assert_eq!(replay.received_ns, first.received_ns);
         assert!(replay.replayed);
+        if stage == "native_space_reserve" {
+            assert_eq!(recovered.raw(TAG, RANGE, 4).unwrap().len(), 1);
+            let new = recovered.ingest(batch("native-current", 2)).unwrap();
+            assert!(!new[0].replayed);
+            assert_eq!(new[0].position.sequence, first.position.sequence + 1);
+        }
     }
 }
 
@@ -1127,4 +1147,56 @@ fn bounded_witness_crash_and_io_faults_preserve_the_boundary_and_live_suffix() {
             );
         }
     }
+}
+
+fn live_request() -> crate::LiveSample {
+    crate::LiveSample {
+        source: SOURCE,
+        epoch: 1,
+        number: 1,
+        event: batch("live", 2).events.remove(0),
+        reconnected: false,
+        force: false,
+    }
+}
+
+#[test]
+fn recording_kill_on_each_side_of_native_commit() {
+    for stage in ["live_intent", "live_published"] {
+        let root = tempfile::tempdir().unwrap();
+        seed_native(root.path());
+        interrupt_at(root.path(), stage);
+        let mut engine = Engine::open(root.path(), Limits::default()).unwrap();
+        let reply = engine.ingest_live(live_request()).unwrap().unwrap();
+        assert_eq!(reply.replayed, stage == "live_published");
+        assert_eq!(engine.raw(TAG, RANGE, 2).unwrap().len(), 2);
+        assert!(
+            engine
+                .ingest_live(live_request())
+                .unwrap()
+                .unwrap()
+                .replayed
+        );
+    }
+}
+
+#[test]
+fn daily_link_replacement_recovers_after_interrupted_rename() {
+    let dir = tempfile::tempdir().unwrap();
+    seed_native(dir.path());
+    let mut store = Engine::open(dir.path(), Limits::default()).unwrap();
+    store.flush().unwrap();
+    store.compact_segments().unwrap();
+    store.ingest(batch("late", 0)).unwrap();
+    store.flush().unwrap();
+    drop(store);
+    interrupt_at(dir.path(), "daily_staged");
+    let store = Engine::open(dir.path(), Limits::default()).unwrap();
+    let path = dir
+        .path()
+        .join("archive/1970/01/1970-01-01-unsigned.parquet");
+    assert!(path.exists());
+    assert!(!path.with_extension("parquet.next").exists());
+    assert_eq!(store.raw(TAG, RANGE, 2).unwrap().len(), 2);
+    assert_eq!(store.storage_status().unwrap().active_segments, 1);
 }

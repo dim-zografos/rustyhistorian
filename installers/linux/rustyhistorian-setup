@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Copyright 2026 Dimitrios Zografos
+# SPDX-License-Identifier: Apache-2.0
+# Explicit one-time provisioning. Never write into a caller-selected directory as root.
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
+umask 077
+[[ $EUID == 0 && $# == 1 && $1 =~ ^[a-z_][a-z0-9_-]*$ ]] || { echo 'Run sudo rustyhistorian-setup LOGIN' >&2; exit 2; }
+uid=$(id -u "$1")
+[[ $uid -ge 1000 && $uid -lt 65534 && -d /run/systemd/system ]]
+service=rustyhistorian
+conf=/etc/rustyhistorian
+state=/var/lib/rustyhistorian
+root=/etc/rustyhistorian-local
+backup=/var/backups/rustyhistorian
+for path in "$root" "$backup"; do [[ ! -e $path && ! -L $path ]] || { echo "Refusing existing $path" >&2; exit 1; }; done
+for path in "$state" "$conf"; do
+    [[ -d $path && ! -L $path && -z $(find "$path" -mindepth 1 -print -quit) ]]
+    [[ $(df -B1 --output=avail "$path" | tail -1) -ge 9663676416 ]]
+done
+[[ $(stat -c '%U:%G:%a' "$state") == rustyhistorian:rustyhistorian:700 ]]
+[[ $(stat -c '%U:%G:%a' "$conf") == root:rustyhistorian:750 ]]
+if systemctl is-active --quiet "$service"; then exit 1; fi
+mkdir -m 700 "$root" "$root/access" "$root/integration"
+install -d -o "$service" -g "$service" -m700 "$backup"
+work=$(mktemp -d /run/rustyhistorian-setup.XXXXXXXX)
+trap 'rm -f -- "$work/ca.key" "$work/request" "$work/ext"; rmdir "$work"' EXIT
+cd "$root"
+openssl req -x509 -newkey rsa:2048 -nodes -days 730 -subj '/CN=RustyHistorian local CA' \
+    -addext basicConstraints=critical,CA:TRUE,pathlen:0 -addext keyUsage=critical,keyCertSign \
+    -keyout "$work/ca.key" -out access/ca.pem 2>/dev/null
+cp access/ca.pem integration/
+install -g "$service" -m640 access/ca.pem "$conf/"
+clients=
+for role in server operator tag_admin reader backup collector; do
+    dir=access
+    [[ $role != collector ]] || dir=integration
+    [[ $role != server ]] || dir="$conf"
+    printf 'basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\n' > "$work/ext"
+    if [[ $role == server ]]; then
+        printf 'subjectAltName=IP:127.0.0.1\nextendedKeyUsage=serverAuth\n' >> "$work/ext"
+    else
+        echo 'extendedKeyUsage=clientAuth' >> "$work/ext"
+    fi
+    openssl req -new -newkey rsa:2048 -nodes -subj "/CN=RustyHistorian $role" \
+        -keyout "$dir/$role.key" -out "$work/request" 2>/dev/null
+    openssl x509 -req -days 365 -in "$work/request" -CA access/ca.pem -CAkey "$work/ca.key" \
+        -set_serial "0x$(openssl rand -hex 16)" -extfile "$work/ext" -out "$dir/$role.pem"
+    [[ $role != server ]] || continue
+    hash=$(openssl x509 -in "$dir/$role.pem" -outform DER | sha256sum | cut -d' ' -f1)
+    scope=
+    if [[ $role == reader ]]; then scope=',"tags":['$(seq -f '"%.0f"' 1 4096 | paste -sd, -)']'; fi
+    if [[ $role == collector ]]; then scope=',"source":"1"'; fi
+    clients+=',{"certificate_sha256":"'$hash'","permission":{"role":"'$role'"'$scope'}}'
+done
+printf '{"listen":"127.0.0.1:8086","server_certificate":"server.pem","server_key":"server.key","client_ca":"ca.pem","backup_directory":"%s","ingest_group_window_ms":2,"clients":[%s]}\n' "$backup" "${clients:1}" > "$conf/server.json"
+chgrp "$service" "$conf"/server.{json,pem,key}
+chmod 640 "$conf"/server.{json,pem,key}
+cat > access/admin.json <<'PROFILE'
+{"port":8086,"ca":"ca.pem","role":"operator","certificate":"operator.pem","key":"operator.key","additional":[{"role":"reader","certificate":"reader.pem","key":"reader.key"},{"role":"tag_admin","certificate":"tag_admin.pem","key":"tag_admin.key"},{"role":"backup","certificate":"backup.pem","key":"backup.key"}]}
+PROFILE
+runuser -u "$service" -- rustyhistorian check-config "$conf/server.json"
+runuser -u "$service" -- rustyhistorian init "$state"
+printf '%s\n' '{"op":"register_source","source":1,"epoch":1}' | runuser -u "$service" -- rustyhistorian run "$state" | grep -q '"status":"ok"'
+systemctl enable --now "$service"
+chmod 711 "$root"
+chown "$uid" access/* access
+runuser -u "$1" -- rustyhistorian-admin --probe "$root/access/admin.json"
+echo 'Verified local writer. Open RustyHistorian Administration.'

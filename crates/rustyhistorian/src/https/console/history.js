@@ -74,48 +74,6 @@ function renderRows(cell, rows) {
   }
 }
 
-function plot(data, range) {
-  const svg = byId("plot");
-  svg.replaceChildren();
-  const a = BigInt(range.start_ns), span = BigInt(range.end_ns) - a;
-  const points = [];
-  for (const version of ["original","latest"]) {
-    for (const {event} of data[version]) {
-      const value = event.value;
-      if (event.quality.class !== "good" || !["signed","unsigned","float"].includes(value?.type)) continue;
-      const t = BigInt(event.event_time.unix_nanos);
-      // Display coordinates may round. Table values and point titles retain exact wire values.
-      points.push({ version, t, x: 90 + Number((t - a) * 810000n / span) / 1000,
-        y: Number(value.value), text: valueText(value) });
-    }
-  }
-  byId("trend").hidden = !points.length;
-  if (!points.length) return;
-  const lo = Math.min(...points.map(p => p.y)), hi = Math.max(...points.map(p => p.y));
-  const scale = Math.max(Math.abs(lo), Math.abs(hi)) || 1;
-  function draw(name, attrs, text) {
-    const node = document.createElementNS("http://www.w3.org/2000/svg",name);
-    for (const [k,v] of Object.entries(attrs)) node.setAttribute(k, String(v));
-    if (text !== undefined) node.textContent = text;
-    svg.append(node);
-    return node;
-  }
-  for (const [value,y] of hi === lo ? [[hi,90]] : [[hi,16],[lo,164]]) {
-    draw("line", { x1:90,x2:900,y1:y,y2:y });
-    draw("text", { x:80,y:y+4,"text-anchor":"end" }, String(Number(value.toPrecision(4))));
-  }
-  draw("text", { x:90,y:196 }, formatNs(a));
-  draw("text", { x:900,y:196,"text-anchor":"end" }, formatNs(a + span));
-  for (const p of points) {
-    const dy = (hi / scale) - (lo / scale);
-    const cy = dy ? 16 + 148 * (hi / scale - p.y / scale) / dy : 90;
-    const mark = draw("circle", { cx:p.x,cy,r:p.version === "original" ? 5 : 3,class:p.version });
-    const label = document.createElementNS("http://www.w3.org/2000/svg","title");
-    label.textContent = p.version + " · " + formatNs(p.t) + " · " + p.text;
-    mark.append(label);
-  }
-}
-
 function startReader() {
   const form = byId("history-query"), filter = byId("changes"), button = form.querySelector("button");
   const now = BigInt(Date.now()) * 1000000n;
@@ -161,7 +119,6 @@ function startReader() {
       rows = groups(data);
       filter.checked = false;
       render();
-      plot(data,range);
       byId("results-title").textContent = "Tag " + tag + " · " + rows.filter(g => g.changed).length + " changed times";
       byId("message").textContent = data.original.length + " original · " + data.latest.length
         + " latest · " + formatNs(range.start_ns) + " to " + formatNs(range.end_ns) + " UTC";
@@ -170,7 +127,6 @@ function startReader() {
     } catch (error) {
       rows = [];
       byId("values").replaceChildren();
-      byId("plot").replaceChildren();
       byId("message").textContent = error.message;
       byId("connection").textContent = "Read failed";
     } finally { button.disabled = false; }

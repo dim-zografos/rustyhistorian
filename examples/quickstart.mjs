@@ -109,6 +109,13 @@ try {
   const other = Array.from({length:59},(_,j)=>event(j+1,
     Number((5.2+0.12*Math.sin(j/5)+0.04*Math.sin(j/2)+(j>=19&&j<27?0.35:0)).toFixed(3))));
   await api('collector','ingest',batch(other.reverse()));
+  const intervals={mode:'intervals',tag:'8',range:compare.range,width_ns:'10000000000',version:'original'};
+  const {buckets}=await api('reader','history/query',intervals);
+  assert.equal(buckets.length,6);
+  assert(buckets.every(b=>b.good==='10' && b.count==='10' && b.status==='valid'));
+  assert.equal(buckets[0].first.event.event_id,'line-8-0');
+  assert.equal(buckets[5].last.event.event_id,'line-8-59');
+  await api('reader','history/query',{...intervals,tag:'9'},403);
   const point = await api('reader','history/query',{mode:'first',version:'original',tag:'8',range:compare.range});
   assert.deepEqual(point.observation.event,first.events[0]);
   console.log('First ORIGINAL',point.observation.event);
@@ -140,7 +147,21 @@ try {
   const created=await api('tag_admin','admin/tags',{operation:'create',tag:'9',source:'1',
     kind:'boolean',metadata:{name:'Auxiliary contact'}},201);
   const updated=await tags({operation:'update',tag:'9',expected_revision:created.revision,
-    metadata:{name:'Spare contact'}});
+    metadata:{name:'Spare contact'},recording:{rule:{mode:'on_change'},heartbeat_ms:5000}});
+  assert.equal(created.recording.rule.mode,'all');
+  assert.equal(updated.recording.rule.mode,'on_change');
+  const live=(i,flags={})=>({source:'1',epoch:'1',number:String(i),
+    event:{...event(i,1),tag:'9',value:{type:'boolean',value:true}},...flags});
+  const sendLive=body=>api('collector','ingest/live',body);
+  await api('reader','ingest/live',live(1,{force:true}),403);
+  await api('collector','ingest/live',{...live(1),source:'2'},403);
+  assert.equal((await sendLive(live(1))).outcome,'stored');
+  assert.equal((await sendLive(live(1))).outcome,'replayed');
+  assert.deepEqual(await sendLive(live(2)),{outcome:'filtered'});
+  assert.deepEqual(await sendLive(live(2)),{outcome:'filtered'});
+  await api('collector','ingest/live',live(2,{force:true}),409);
+  assert.equal((await sendLive(live(3,{force:true}))).outcome,'stored');
+  assert.equal((await sendLive(live(4,{reconnected:true}))).outcome,'stored');
   assert.equal((await tags({operation:'search',contains:'Spare',max_rows:8})).tags[0].definition.id,'9');
   await api('reader','history/query',{...compare,tag:'9'},403);
   assert.equal((await tags({operation:'retire',tag:'9',expected_revision:updated.revision})).retired,true);

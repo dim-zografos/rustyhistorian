@@ -68,6 +68,24 @@ test('operator view reports fenced writer, stale snapshots and draft-only settin
   snapshot.storage.native_wal.requires_recovery=false;
   await get('refresh').click();
   assert.equal(get('connection').textContent,'Connected');
+  snapshot.storage.low_space=true;
+  snapshot.configuration.retention_years=10;
+  await get('refresh').click();
+  assert.equal(get('writer-state').textContent,'Stopped · low disk space');
+  assert.equal(get('retention').textContent,'10 years');
+  get('retention-unit').value='months';
+  get('retention-setting').value='1';
+  get('settings-form').submit({preventDefault(){}});
+  const patch=JSON.parse(get('patch').textContent);
+  assert.equal(patch.retention_seconds,null);
+  assert.equal(patch.retention_months,1);
+  assert.equal(patch.retention_years,null);
+});
+
+test('history remains a table without a plot',()=>{
+  const html=readFileSync('crates/rustyhistorian/src/https/console/history.html','utf8');
+  assert.match(html,/<table/);
+  assert.doesNotMatch(html,/id="(?:plot|trend)"/);
 });
 
 test('backup view clears a previous restore command after ambiguous or rejected capture',async()=>{

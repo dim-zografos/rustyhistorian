@@ -20,7 +20,7 @@ Register sources and tags with the [local tool](foreground.md) before starting s
 }
 ```
 
-Check with `rustyhistorian check-config <config.json>` and start with `rustyhistorian serve <state> <config.json>`. Use separate identities for backup, operator and tag_admin. A backup identity needs a configured backup_directory. Non-loopback binding requires explicit configuration and network controls. A positive retention_seconds advances the cutoff by source event time. Retention is disabled by default.
+Check with `rustyhistorian check-config <config.json>` and start with `rustyhistorian serve <state> <config.json>`. Use separate identities for backup, operator and tag_admin. A backup identity needs a configured backup_directory. Non-loopback binding requires explicit configuration and network controls. A positive `retention_seconds`, `retention_months` or `retention_years` sets the [global retention period](../operations.md#retention-and-compaction). Select at most one. All default to null. A refused write at the recovery reserve returns HTTP 503 `disk_full` without receipts. Preserve and retry unconfirmed originals.
 
 ## Roles and routes
 
@@ -29,8 +29,9 @@ Check with `rustyhistorian check-config <config.json>` and start with `rustyhist
 | GET /v2/health | registered certificate | Listener readiness. |
 | POST /v2/admin/tags | tag_admin | Search, read, create, update and retire metadata. |
 | POST /v2/ingest | collector for batch source | Original process batch, real time or late within retention. |
+| POST /v2/ingest/live | collector for sample source | One ordered delivery with the configured live recording policy. |
 | POST /v2/history/write | history_editor for batch source | Tagged operation import_original or correct. Actor comes from the authenticated certificate fingerprint. |
-| POST /v2/history/query | reader for tag | raw page, multi_raw, compare, first, latest endpoint, aggregate, interpolated or time_weighted. Optional version original or latest, default latest. |
+| POST /v2/history/query | reader for tag | raw page, multi_raw, compare, first, latest endpoint, aggregate, intervals, interpolated or time_weighted. Optional version original or latest, default latest. |
 | GET /v2/history/frontier | history_editor | Read expected_sequence as a decimal string before preparing an edit. |
 | GET /v2/operations/status | operator | Read load, counters, maintenance and storage including committed_sequence. |
 | POST /v2/operations/backup | backup | One pinned catalogue, native WAL, witness and segment cut. |
@@ -49,6 +50,45 @@ Process equality uses source, tag and UTC nanosecond. Compare exact typed payloa
 
 ORIGINAL merges process and explicit occurrences. LATEST suppresses originals inside every visible correction, including late arrivals. An interval [a,b) contributes its replacement at a and masks raw samples until b. The greatest authorized commit position wins wherever corrections overlap. No invented raw sample at b. No implicit interpolation, resumption value or quality carry. Filter the same captured revision cut before ordering, cursor continuation, endpoint selection, extrema and average. Break ties by commit position. Reject changing version across a cursor. Limit each latest snapshot to [16,384 matching candidates and 4,096 distinct intervals](../adr/0034-revision-candidates.md) after filtering by visible sequence. Repeated corrections to an identical interval retain their individual stored positions. Resolve the highest one only for the captured view. Reject excessive work before returning any result. Raw query times are UTC nanoseconds and exclusive upper bounds.
 
+## Live recording
+
+The default `POST /v2/ingest` stays lossless for every tag. Backfills, imports and corrections bypass sampling. Use `POST /v2/admin/tags` with the tag administrator certificate and include `recording` on create or update. Supply the complete metadata as usual. Omitting recording on update preserves the current rule. A stale revision rejects the entire edit.
+
+```json
+{"operation":"update","tag":"8","expected_revision":"1","metadata":{"name":"Pressure","engineering_unit":"bar"},"recording":{"rule":{"mode":"percentage_delta","percent":0.5,"low":0,"high":100},"heartbeat_ms":60000}}
+```
+
+| Rule | Selection after the first real reading |
+| --- | --- |
+| `{"mode":"all"}` | All / Forced, every distinct observation. Default. |
+| `{"mode":"cyclic","interval_ms":1000}` | First actual reading in each occupied UTC interval, aligned to Unix epoch using floor division. No timestamp rounding or gap filling. |
+| `{"mode":"on_change"}` | Exact typed value change, including the sign of floating-point zero. |
+| `{"mode":"absolute_delta","threshold":2.5}` | Numeric distance strictly greater than the finite nonnegative threshold. |
+| `{"mode":"percentage_delta","percent":1,"low":-50,"high":50}` | Numeric distance strictly greater than percent times (high − low) divided by 100. Percent is 0–100. Finite high must exceed finite low. |
+
+Intervals and optional `heartbeat_ms` are integer milliseconds from 1 to 4294967295. Numeric settings use finite binary64. Distances use exact binary arithmetic including full-width integer observations. Compare with the last selected live ORIGINAL, independent of later historical corrections and lossless writes. The next actual reading at or after the heartbeat deadline is selected. Silence never synthesizes samples.
+
+Submit one request to `POST /v2/ingest/live` with the source collector certificate. The request body limit is 128 KiB.
+
+```json
+{"source":"1","epoch":"1","number":"1","event":{"tag":"8","event_id":"pump-10","event_time":{"unix_nanos":"1500000000","precision":9},"value":{"type":"float","value":5.2},"quality":{"class":"good"}},"force":false,"reconnected":true}
+```
+
+- Persist one outstanding delivery per tag. Start at number 1 per tag and active source epoch, advance by one only after a definitive success. On uncertainty resend the same request including flags. Only the most recent number is retryable. Changed retries conflict. Older numbers and gaps are rejected. The retention fence takes precedence. A filtered event cannot be retrieved.
+- A 200 reply with `outcome` equal to `stored` or `replayed` carries a single `receipt` with the ordinary v2 receipt fields. A filtered response is exactly `{"outcome":"filtered"}`. It confirms a decision and carries no measurement receipt. The existing lossless Store and Forward adapter remains bound to the batch route.
+- The first distinct observation, first after a rule change or expired baseline, complete quality and null transitions, and requests flagged `force` or `reconnected` always pass selection. Both flags default to false. Mark the first actual reading after reconnect explicitly. A collector may force only its own source. A conflicting original still fails.
+- Distinct arrivals at or below the live event-time high water mark pass conservatively. Following a late insertion, the next reading beyond that mark re-establishes the baseline. This can store extra values in a disordered stream. Exact existing originals return a replay without manufacturing a new sample.
+
+The exclusive-owner JSON-lines CLI `rustyhistorian run STATE` accepts the following commands. Use native JSON integers for CLI IDs, times and counters. The CLI must have sole ownership while the service is stopped.
+
+```jsonl
+{"op":"set_recording","tag":8,"expected_revision":1,"recording":{"rule":{"mode":"on_change"},"heartbeat_ms":60000}}
+{"op":"recording","tag":8}
+{"op":"ingest_live","sample":{"source":1,"epoch":1,"number":1,"event":{"tag":8,"event_id":"pump-10","event_time":{"unix_nanos":1500000000,"precision":9},"value":{"type":"float","value":5.2},"quality":{"class":"good"}}}}
+```
+
+See [ADR 0041](../adr/0041-live-recording.md) for retry, backup and recovery boundaries.
+
 ## Reading a version
 
 Send the JSON body to `POST /v2/history/query`. Example for an ORIGINAL comparison across two tags in a one-second interval.
@@ -61,9 +101,24 @@ All requested tags must be permitted for the reader. Supply 1–4 distinct ident
 
 Single-tag modes use `"tag":"8"` instead of tags. Raw accepts `max_rows` and an optional opaque `after`, returning rows and next. First and latest return observation or null. Aggregate accepts `max_samples` and returns quality counts, extrema and arithmetic average over eligible samples. The endpoint mode latest and the historical version latest are independent. In wire responses the absence of operation means process. For an import operation.kind is import. Corrections expose kind revision, actor, reason, last_ns and rows. The position sequence orders revisions. See [local protocol](foreground.md) for trusted local access.
 
+## Numeric intervals
+
+Use a reader authorized for the tag. Send the request to `POST /v2/history/query`. This example returns up to six ten-second intervals.
+
+```json
+{"mode":"intervals","tag":"8","range":{"start_ns":"1735689600000000000","end_ns":"1735689660000000000"},"width_ns":"10000000000","version":"original"}
+```
+
+The response contains a `buckets` array with exactly one entry for each requested interval, including gaps. Each bucket starts at the query start plus an integer multiple of the positive width. The exclusive end is clamped to the requested end. Both bounds are required. The server rejects more than 1,024 buckets and enforces the response byte limit, deadline and revision limits before returning any result.
+
+- The version defaults to LATEST. A single pinned cut covers the whole request. At tied timestamps the native commit position orders first and last. Both are full observations, including bad and missing-value events.
+- `count`, `good`, `uncertain`, `bad` and `unknown` are decimal strings. They measure sample coverage. A gap has count zero. No assumptions about time coverage or interpolation are made.
+- `minimum` and `maximum` retain the earliest good observation at the extremum. `average` is the arithmetic mean of good numeric observations using exact accumulation and one binary64 rounding. With no good input all three fields are null.
+- `status` is `missing` for no observations, `invalid` for observations without any good values, `partial` for mixed eligibility, and `valid` for only good observations. Raw retrieval remains available for exact samples.
+
 ## Comparing and calculating
 
-The browser route `/history` is read-only for a reader certificate. It sends a compare request with one tag, range and max_rows, and displays the captured original and latest arrays with exact HTTPS identifiers. No version selector applies to compare. Keep max_rows at or below 2,048 per series. The page uses 512. The scatter plot shows observed Good numeric points. Coordinates have display precision. Use the table to inspect exact values, provenance and quality. Timing, count and source-scoped authorization failures abort the entire comparison. A history editor cannot read observations through its editing permission. Its dedicated frontier endpoint exposes the global sequence for optimistic updates without granting general service status.
+The browser route `/history` is read-only for a reader certificate. It sends a compare request with one tag, range and max_rows, and displays the captured original and latest arrays with exact HTTPS identifiers. No version selector applies to compare. Keep max_rows at or below 2,048 per series. The page uses 512. Use the table to inspect exact values, provenance and quality. Timing, count and source-scoped authorization failures abort the entire comparison. A history editor cannot read observations through its editing permission. Its dedicated frontier endpoint exposes the global sequence for optimistic updates without granting general service status.
 
 ```json
 {"mode":"interpolated","tag":"8","at_ns":"1500000000","max_gap_ns":"1000000000","max_samples":512,"version":"original"}
@@ -87,15 +142,15 @@ Use `Content-Type: application/json` on all POST requests. Each line is a separa
 {"operation":"retire","tag":"8","expected_revision":"2"}
 ```
 
-Search returns tags. Create returns 201. Other successes return 200. Tag replies carry definition, revision, metadata, retired and changed_ns. The backup role posts `{"name":"shift-01"}` to create backup-shift-01. Use 1–64 lowercase letters, digits or hyphens. The 201 response includes captured sequences and copied_bytes. The operator reads configuration, load, ingest, queries, maintenance and storage. Counters start over on process restart. Monitor native_wal.requires_recovery, unarchived_rows, pending_expiration, active_archive_bytes, archive_errors and busy_responses alongside disk space and collector queue age.
+Search returns tags. Create returns 201. Other successes return 200. Tag replies carry definition, revision, metadata, recording, retired and changed_ns. The backup role posts `{"name":"shift-01"}` to create backup-shift-01. Use 1–64 lowercase letters, digits or hyphens. The 201 response includes captured sequences and copied_bytes. The operator reads configuration, load, ingest, queries, maintenance and storage. Counters start over on process restart. Monitor native_wal.requires_recovery, unarchived_rows, pending_expiration, active_archive_bytes, archive_errors and busy_responses alongside disk space and collector queue age.
 
 The service bounds the TLS listener to 16 connections, four ingest buffers, four engine jobs and two history jobs. Write bodies are at most 8 MiB, queries and tag operations 16 KiB, backup requests 1 KiB. Text is limited to 16 KiB of UTF-8. event_id and scheme use ASCII letters, digits, dot, colon, dash or underscore, up to 128 and 64 bytes respectively. Precision 0–9 must be consistent with timestamp divisibility. Preserve UTC offset minutes when known. A missing value requires non-good quality. Preserve the source's unsigned 32-bit status and positive mapping revision. Query bounds and context apply even to authorized readers. Use smaller pages or ranges when necessary.
 
 ## Bounded history requests
 
-The file planner checks at most 512 selected historical files and 256 MiB of selected file bytes. A multi-tag query shares these limits. An excessively broad request can fail even with `max_rows=1`. HTTP 422 with `{"code":"capacity"}` rejects the entire operation. The same code covers other work limits. An oversized encoded result can return `response_limit`. Neither is a successful empty page. Never keep a partial series from a failed response.
+The file planner streams at most 64 file references per execution window plus one lookahead key. A wide range still incurs verification and query work, subject to the deadline and result limits. HTTP 422 with `{"code":"capacity"}` rejects the entire operation. The same code covers other work limits. An oversized encoded result can return `response_limit`. Neither is a successful empty page. Never keep a partial series from a failed response.
 
-Reduce the **time range** first. For example, split [a,c) into [a,b) and [b,c), using the identical tag and version. Keep decimal nanosecond strings exact. Use a new cursor chain for each interval. A split read on a live server can see different commit cuts, revisions and retention floors. Use a quiescent restored copy when one consistent report is required. Do not average averages or splice interpolation contexts at the boundary. An original backfill with widely separated timestamps can also exceed the historical lookup budget. Bound its time span before submission. Never bisect a correction or an ambiguous write to work around an error.
+Reduce the **time range** first. For example, split [a,c) into [a,b) and [b,c), using the identical tag and version. Keep decimal nanosecond strings exact. Use a new cursor chain for each interval. A split read on a live server can see different commit cuts, revisions and retention floors. Use a quiescent restored copy when one consistent report is required. Do not average averages or splice interpolation contexts at the boundary. An original backfill with widely separated timestamps can also require a long scan of the archive. Bound its time span before submission. Never bisect a correction or an ambiguous write to work around an error.
 
 `GET /v2/health` confirms a registered client can reach the listener. It does not check disk space, writer health or query completeness. Monitor `GET /v2/operations/status` using an operator leaf and alert on recovery required, growing backlogs and failed maintenance. There is no promised per-second quota. Respect concurrent job limits and bounded queues.
 

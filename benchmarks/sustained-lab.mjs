@@ -140,8 +140,12 @@ function completed(child) {
   return closed;
 }
 
-export async function session(binary, state, operation) {
-  const child = spawn(binary, ["run", state], { windowsHide: true, stdio: ["pipe", "pipe", "inherit"] });
+export async function session(binary, state, operation, { signal, timeoutMs = 60_000 } = {}) {
+  signal?.throwIfAborted();
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 600_000) {
+    throw new RangeError("Invalid local session deadline");
+  }
+  const child = spawn(binary, ["run", state], { windowsHide: true, signal, stdio: ["pipe", "pipe", "inherit"] });
   const closed = completed(child);
   const inputFault = new Promise((_, reject) => child.stdin.on("error", reject));
   inputFault.catch(() => {});
@@ -152,7 +156,7 @@ export async function session(binary, state, operation) {
     try {
       const line = await Promise.race([
         lines.next(), inputFault,
-        sleep(60_000, undefined, { signal: timer.signal, ref: false }).then(() => {
+        sleep(timeoutMs, undefined, { signal: timer.signal, ref: false }).then(() => {
           throw new Error("Local engine deadline");
         }),
       ]);
@@ -176,7 +180,7 @@ export async function session(binary, state, operation) {
         });
       }
       return reply.data;
-    });
+    }, child.pid);
     child.stdin.end();
     if ((await closed)[0] !== 0) throw new Error("Local engine failed");
     return result;
@@ -227,13 +231,19 @@ function signalOnExit(closed) {
   return controller.signal;
 }
 
-export async function treeBytes(directory) {
+export async function treeBytes(directory, seen = new Set()) {
   let sum = 0;
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);
     try {
-      if (entry.isDirectory()) sum += await treeBytes(path);
-      if (entry.isFile()) sum += (await stat(path)).size;
+      if (entry.isDirectory()) sum += await treeBytes(path, seen);
+      if (entry.isFile()) {
+        const {dev,ino,nlink,size} = await stat(path,{bigint:true});
+        const key = dev + ":" + ino;
+        if (nlink > 1n && seen.has(key)) continue;
+        if (nlink > 1n) seen.add(key);
+        sum += Number(size);
+      }
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
     }

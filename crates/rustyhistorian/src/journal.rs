@@ -85,17 +85,8 @@ pub(crate) fn open(
 
     connection.pragma_update(None, "trusted_schema", false)?;
     connection.pragma_update(None, "foreign_keys", true)?;
-    let pages: u32 = connection.pragma_update_and_check(
-        None,
-        "max_page_count",
-        limits.max_database_pages,
-        |r| r.get(0),
-    )?;
-    if pages != limits.max_database_pages {
-        return Err(Error::Capacity(
-            "database page limit is below the current file size",
-        ));
-    }
+    // max_database_pages is the historical name of the native WAL budget.
+    // Catalogue growth uses SQLite's own page limit and a bounded cache.
     let journal_mode: String =
         connection.pragma_update_and_check(None, "journal_mode", "WAL", |r| r.get(0))?;
     connection.pragma_update(None, "synchronous", "FULL")?;

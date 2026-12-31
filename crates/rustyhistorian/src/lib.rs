@@ -14,6 +14,8 @@ mod engine;
 mod error;
 mod filesystem;
 pub mod ingest_v2;
+mod interval;
+pub use interval::{Interval, IntervalSnapshot};
 mod journal;
 mod lifetime;
 mod measurement_journal;
@@ -23,6 +25,10 @@ mod process;
 #[doc(hidden)]
 pub mod profile;
 mod query;
+mod recording;
+pub use recording::{LiveSample, RecordingPolicy, RecordingRule};
+#[cfg(test)]
+mod recording_tests;
 #[cfg(test)]
 mod recovery_tests;
 mod retention;
@@ -48,6 +54,7 @@ pub use query::{
 };
 pub use retention::RetentionReport;
 pub use segments::{
-    ArchivePlan, CompactionReport, ExpirationSnapshot, FlushReport, PreparedArchive, StorageStatus,
+    ArchivePlan, CompactionReport, ConsolidationPlan, ExpirationSnapshot, FlushReport,
+    PreparedArchive, PreparedConsolidation, PreparedReclamation, ReclamationPlan, StorageStatus,
 };
 pub use tags::{TagMetadata, TagRevision};

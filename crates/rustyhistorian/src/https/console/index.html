@@ -20,6 +20,7 @@
       <a href="#operations" class="view-operations" aria-current="page"><span class="nav-marker"></span>Operations</a>
       <a href="#registry" class="view-registry" aria-current="page"><span class="nav-marker"></span>Tag registry</a>
       <a href="#backup" class="view-backup" aria-current="page"><span class="nav-marker"></span>Backup &amp; recovery</a>
+      <a href="#storage-title" class="view-operations">Storage</a>
       <a href="#config-title" class="view-operations">Configuration</a>
       <a href="#events" class="view-operations">Diagnostics</a>
     </nav>
@@ -45,6 +46,8 @@
             <meter min="0" max="100" value="0" id="archive-meter" aria-label="Archived proportion of live observations"></meter>
             <dl class="details">
               <div><dt>Measurement journal</dt><dd id="measurement-backend">—</dd></div>
+              <div><dt>Free disk space</dt><dd id="disk-free">—</dd></div>
+              <div><dt>Recovery reserve</dt><dd id="disk-reserve">—</dd></div>
               <div><dt>Native WAL usage</dt><dd id="native-usage">—</dd></div>
               <div><dt>Native writer</dt><dd id="writer-state">—</dd></div>
               <div><dt>Archived observations</dt><dd id="archive-rows">—</dd></div>
@@ -81,11 +84,12 @@
           </dl>
           <details class="settings">
             <summary>Prepare a settings change</summary>
-            <p>Generate a patch for the host administrator. Validate the merged server.json with check-config before restarting. Shorter retention permanently expires older values.</p>
+            <p>Generate a patch for the host administrator. Validate the merged server.json with check-config before restarting. This applies to all tags in UTC. Leave the period blank to stop future expiration. Shorter retention permanently expires older values.</p>
             <form id="settings-form">
               <label>Archive interval (ms)<input id="archive-setting" type="number" min="25" max="60000" required></label>
               <label>Query timeout (ms)<input id="timeout-setting" type="number" min="25" max="60000" required></label>
-              <label>Retention (s, blank disables)<input id="retention-setting" type="number" min="1" max="9223372036"></label>
+              <label>Keep history for<input id="retention-setting" type="number" min="1" max="9223372036" placeholder="Unlimited"></label>
+              <label>Unit<select id="retention-unit"><option value="seconds">Seconds</option><option value="months">Calendar months</option><option value="years">Calendar years</option></select></label>
               <button class="button" type="submit">Review patch</button>
             </form>
             <pre id="patch" aria-live="polite"></pre>

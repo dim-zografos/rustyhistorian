@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0-rc.2 (unreleased)
+
+- Package native Administration with the service. Add local mutual TLS provisioning, Windows Installer setup and a one-time Ubuntu setup command.
+
+- Add revisioned live recording policies, ordered per-tag delivery and durable retry decisions. Existing lossless ingestion remains unchanged.
+- Add native tag properties, loopback certificate profiles and global calendar retention. Keep the native client in its own workspace.
+- Consolidate daily Parquet files by type, verify indexed reads and preserve pinned backups and readers during replacement.
+- Add interval statistics with explicit gaps, sample quality coverage and exact integer extrema.
+- Require local hard links for the daily layout. Preserve an independent pre-change backup before evaluation.
+
 ## 1.0.0-rc.1 (unsigned pre-release)
 
 - Credit Dimitrios Zografos, include Apache-2.0 and NOTICE, and add offline About information to both console views. Earlier private assemblies of this candidate have different hashes. Use a fresh lab for this build.

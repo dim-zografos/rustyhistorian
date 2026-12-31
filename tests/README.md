@@ -52,7 +52,9 @@ For an already stopped, interrupted 32,000/s RC hour lab only, use `node tests/i
 
 ## Historical file budget
 
-With Node 26 and OpenSSL run `node tests/history-file-limit.mjs <trusted-native-binary> [openssl]` in the checkout. Allow 1 GiB above the 8 GiB reserve. A disposable fixture writes 513 fragments, closes the writer, tests the local capacity response, reopens over loopback mTLS and checks that even a one-row query returns HTTP 422 with no data. Two half-open subranges must return every exact position, event time, value and quality. This covers single-tag reads on a fixed dataset. Live subrequests can observe different cuts.
+Run `node tests/global-retention.mjs <trusted-native-binary> [openssl]` with 1 GiB free above the 8 GiB reserve. A disposable loopback service applies ten years and one month to two tags, makes an online backup and reopens a restored copy with automatic expiry disabled. It checks the persisted fence and exact replay receipts.
+
+With Node 26 and OpenSSL run `node tests/history-file-limit.mjs <trusted-native-binary> [openssl]` in the checkout. Allow 1 GiB above the 8 GiB reserve. A disposable fixture writes 513 fragments, checks a complete local read, reopens over loopback mTLS and verifies every exact position, event time, value and quality across two Raw pages. The Rust integration test separately places a sample on each of 513 UTC dates and checks late publication between pages.
 
 ## Client certificate rotation
 

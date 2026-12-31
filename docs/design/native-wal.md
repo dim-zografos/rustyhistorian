@@ -47,7 +47,7 @@ No automatic conversion or earlier-format importer exists. Preserve each prior r
 
 ## Lookup and read cuts
 
-The tail orders by tag, UTC nanoseconds and commit position. A logical batch first prunes the active catalogue by source time and tag extent. A bounded negative index keyed by verified digest excludes only proven disjoint files. Checksums, row schema and typed values determine any possible match. Limit scans to 512 files and 256 MiB. Over-budget requests fail explicitly and can be split by tag and time. The engine tracks no unbounded per-observation catalogue history.
+The tail orders by tag, UTC nanoseconds and commit position. A logical batch first prunes the active catalogue by source time and tag extent. A bounded negative index keyed by verified digest excludes only proven disjoint files. Checksums, row schema and typed values determine any possible match. Stream matching segments individually. The 512-file identity cache bounds memory and does not limit the number of segments visited. A very wide retry can hold the writer for the duration of this scan. The engine tracks no unbounded per-observation catalogue history.
 
 A query copies bounded recent data and pins immutable history. ORIGINAL excludes correction rows. LATEST combines the captured interval masks with the same commit frontier in both branches before sorting, limits, page continuation or calculations. The retained cutoff applies to reads and retries before physical cleanup. See [query semantics](api-v2.md#reading-a-version) and [workload record](../../benchmarks/release-candidate.md).
 

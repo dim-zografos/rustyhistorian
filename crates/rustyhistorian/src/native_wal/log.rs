@@ -530,7 +530,12 @@ impl Log {
         if self.bytes + added + HEADER_BYTES > self.byte_limit || (rotate && !self.can_rotate()) {
             return Err(Error::Capacity("native WAL storage limit"));
         }
-        // Any physical failure leaves an ambiguous tail. Reopening must resolve it before another write.
+        // A preflight refusal performs no mutation. Exact replays never append.
+        #[cfg(test)]
+        crate::recovery_tests::io_fault("native_space_reserve", std::io::ErrorKind::StorageFull)?;
+        crate::filesystem::require_space(&self.root, added)?;
+        // Any physical failure after this point can leave an ambiguous tail.
+        // Reopening must resolve it before another write.
         self.unavailable = true;
         if rotate {
             self.rotate()?;

@@ -6,6 +6,7 @@ mod console;
 mod ingest;
 mod maintenance;
 mod operations;
+mod retention;
 mod tags;
 mod wire;
 
@@ -87,8 +88,8 @@ pub(crate) fn serve(
     let settings = Arc::new(Settings::load(config)?);
     report(ServiceStage::Recovering)?;
     let mut engine = Engine::open(root, Limits::default())?;
-    if let Some(retention_ns) = settings.retention_ns {
-        engine.advance_retention(retention_cutoff(retention_ns)?)?;
+    if let Some(retention) = settings.retention {
+        engine.advance_retention(retention_cutoff(retention)?)?;
     }
     let runtime = tokio::runtime::Builder::new_current_thread()
         .max_blocking_threads(MAX_ENGINE_JOBS + 1)
@@ -127,7 +128,7 @@ async fn listen(
     let maintenance = tokio::spawn(maintain_in_background(
         api,
         settings.archive_interval,
-        settings.retention_ns,
+        settings.retention,
         shutdown_rx.clone(),
     ));
 
@@ -225,6 +226,10 @@ fn routes(state: Arc<Api>) -> Router {
         .route(
             "/v2/ingest",
             post(write).layer(DefaultBodyLimit::max(MAX_INGEST_JSON_BYTES)),
+        )
+        .route(
+            "/v2/ingest/live",
+            post(write_live).layer(DefaultBodyLimit::max(128 * 1024)),
         )
         .route(
             "/v2/history/write",
@@ -415,7 +420,7 @@ async fn backup(
 async fn maintain_in_background(
     api: Arc<Api>,
     interval: Duration,
-    retention_ns: Option<i64>,
+    retention: Option<retention::Period>,
     mut shutdown: watch::Receiver<bool>,
 ) {
     let mut archiving = tokio::time::interval(interval);
@@ -434,12 +439,12 @@ async fn maintain_in_background(
                 if compact {
                     next_compaction = Instant::now() + COMPACTION_INTERVAL;
                 }
-                let result = maintenance::maintain_files(Arc::clone(&api), retention_ns, compact).await;
+                let result = maintenance::maintain_files(Arc::clone(&api), retention, compact).await;
                 if result.is_err() {
                     api.diagnostics.maintenance_errors.fetch_add(1, Relaxed);
                 }
                 let finished = tokio::time::Instant::now();
-                next_maintenance = if result.is_ok() && retention_ns.is_some() {
+                next_maintenance = if result.is_ok() && retention.is_some() {
                     maintenance::next_tick(started, finished)
                 } else {
                     finished + MAINTENANCE_INTERVAL
@@ -498,7 +503,7 @@ async fn maintain_in_background(
     }
 }
 
-fn retention_cutoff(retention_ns: i64) -> Result<i64, Error> {
+fn retention_cutoff(retention: retention::Period) -> Result<i64, Error> {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .ok()
@@ -506,7 +511,7 @@ fn retention_cutoff(retention_ns: i64) -> Result<i64, Error> {
         .ok_or(Error::Invalid(
             "retention clock is outside the supported range",
         ))?;
-    Ok(now.saturating_sub(retention_ns))
+    retention.cutoff(now)
 }
 
 fn report_background_error(operation: &str, error: Option<Error>, last: &mut Option<String>) {
@@ -518,6 +523,63 @@ fn report_background_error(operation: &str, error: Option<Error>, last: &mut Opt
         );
     }
     *last = message;
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LiveRequest {
+    source: wire::Decimal<i64>,
+    epoch: wire::Decimal<i64>,
+    number: wire::Decimal<i64>,
+    event: rustyhistorian::ingest_v2::WireEvent,
+    #[serde(default)]
+    force: bool,
+    #[serde(default)]
+    reconnected: bool,
+}
+
+async fn write_live(
+    State(api): State<Arc<Api>>,
+    Extension(principal): Extension<Arc<Principal>>,
+    request: Request,
+) -> Result<Response, ApiError> {
+    let buffer = Arc::clone(&api.ingest_buffers)
+        .try_acquire_owned()
+        .map_err(|_| operations::busy(&api.diagnostics.admission.ingest_buffers))?;
+    let Json(r) = Json::<LiveRequest>::from_request(request, &()).await?;
+    if !principal.can_write(r.source.0) {
+        return Err(ApiError::FORBIDDEN);
+    }
+    let sample = rustyhistorian::LiveSample {
+        source: rustyhistorian::SourceId(r.source.0),
+        epoch: r.epoch.0,
+        number: r.number.0,
+        event: r.event.into(),
+        force: r.force,
+        reconnected: r.reconnected,
+    };
+    let writer = operations::direct_writer(&api.direct_writer, &api.diagnostics.admission).await?;
+    api.execute(move |api| {
+        let _writer = writer;
+        let _buffer = buffer;
+        api.with_engine(|engine| {
+            let start = Instant::now();
+            let result = engine.ingest_live(sample)?;
+            let response = match result {
+                None => serde_json::json!({"outcome":"filtered"}),
+                Some(receipt) => {
+                    api.diagnostics.record_commit(1, start.elapsed());
+                    api.diagnostics
+                        .record_receipts(std::slice::from_ref(&receipt));
+                    serde_json::json!({"outcome":if receipt.replayed{"replayed"}else{"stored"},
+                        "receipt":rustyhistorian::ingest_v2::WireReceipt::from(receipt)})
+                }
+            };
+            Ok(Json(response).into_response())
+        })
+        .map_err(ApiError::from)
+    })
+    .await
 }
 
 async fn write(
@@ -846,6 +908,28 @@ async fn query(
                     invalid_ns: wire::Decimal(result.invalid_ns),
                     missing_ns: wire::Decimal(result.missing_ns),
                 }
+            }
+            Query::Intervals {
+                tag,
+                range,
+                width_ns,
+                version,
+            } => {
+                let snapshot = api.query_snapshot(&control, |engine| {
+                    engine.interval_snapshot_with(
+                        rustyhistorian::TagId(tag.0),
+                        range.into(),
+                        width_ns.0,
+                        version,
+                        &control,
+                    )
+                })?;
+                let buckets = snapshot
+                    .execute_with(control.clone())?
+                    .into_iter()
+                    .map(Into::into)
+                    .collect();
+                QueryResponse::Intervals { buckets }
             }
             Query::Aggregate {
                 tag,

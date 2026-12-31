@@ -2,7 +2,7 @@
 # Copyright 2026 Dimitrios Zografos
 # SPDX-License-Identifier: Apache-2.0
 
-# Native Windows Installer database. Payload only. No custom actions, service or data changes.
+# Native 64-bit Windows Installer database with transactional service setup.
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Payload,[Parameter(Mandatory)][string]$Output)
 $ErrorActionPreference = 'Stop'
@@ -52,16 +52,17 @@ function Add-InstallerRow([string]$Name,[string]$Columns,[string]$Values) {
     Invoke-InstallerSql "INSERT INTO ~$Name~ ($names) VALUES ($Values)"
 }
 $info = $db.GetType().InvokeMember('SummaryInformation','GetProperty',$null,$db,@(15))
-$fields = @{1=[int16]1252;2='Installation Database';3='RustyHistorian 1.0.0-rc.1';4='Dimitrios Zografos';
+$fields = @{1=[int16]1252;2='Installation Database';3='RustyHistorian 1.0.0-rc.2';4='Dimitrios Zografos';
     7='x64;1033';9=[guid]::NewGuid().ToString('B').ToUpperInvariant();14=500;15=2;18='RustyHistorian packaging'}
 foreach ($id in $fields.Keys) { Set-InstallerProperty $info Property $id $fields[$id] }
 Invoke-InstallerMethod $info Persist
 
 New-InstallerTable Property '~Property~ CHAR(72) NOT NULL, ~Value~ CHAR(0) NOT NULL LOCALIZABLE' '~Property~'
-$properties = @{ ProductCode='{F3B232D0-CCAF-4EF5-BE66-81AEF50C9B42}';ProductVersion='0.99.1';
+$properties = @{ ProductCode='{6D68B957-AE0B-4955-B1B3-B0859250C130}';ProductVersion='0.99.2';
     UpgradeCode='{191977E1-FCEB-49E7-B358-4466107E9101}';ProductLanguage='1033';ALLUSERS='1';
-    ProductName='RustyHistorian 1.0.0-rc.1';Manufacturer='Dimitrios Zografos';ARPNOMODIFY='1';
-    SecureCustomProperties='INSTALLDIR' }
+    ProductName='RustyHistorian 1.0.0-rc.2';Manufacturer='Dimitrios Zografos';ARPNOMODIFY='1';
+    SecureCustomProperties='INSTALLDIR;DATADIR;RHPORT;RHOWNER;DESKTOP;PREVIOUS;NEWER'
+    RHPORT='8086'; ARPPRODUCTICON='mark.ico'; DefaultUIFont='Normal' }
 foreach ($key in $properties.Keys) { Add-InstallerRow Property 'Property,Value' "'$key','$($properties[$key])'" }
 New-InstallerTable Directory '~Directory~ CHAR(72) NOT NULL, ~Directory_Parent~ CHAR(72), ~DefaultDir~ CHAR(255) NOT NULL LOCALIZABLE' '~Directory~'
 Add-InstallerRow Directory 'Directory,DefaultDir' "'TARGETDIR','SourceDir'"
@@ -91,10 +92,11 @@ Invoke-InstallerMethod $record SetStream @(1,"$work\payload.cab")
 Invoke-InstallerSql "INSERT INTO ~_Streams~ (~Name~,~Data~) VALUES ('payload.cab',?)" $record
 New-InstallerTable InstallExecuteSequence '~Action~ CHAR(72) NOT NULL, ~Condition~ CHAR(255), ~Sequence~ SHORT' '~Action~'
 $actions = [ordered]@{ CostInitialize=800; FileCost=900; CostFinalize=1000; InstallValidate=1400;
-    InstallInitialize=1500; ProcessComponents=1600; UnpublishFeatures=1800; RemoveFiles=3500;
-    InstallFiles=4000; RegisterUser=6000; RegisterProduct=6100; PublishFeatures=6300;
+    InstallInitialize=1500; ProcessComponents=1600; UnpublishFeatures=1800; RemoveShortcuts=3200; RemoveRegistryValues=2600; RemoveFiles=3500;
+    InstallFiles=4000; CreateShortcuts=4500; WriteRegistryValues=5000; RegisterUser=6000; RegisterProduct=6100; PublishFeatures=6300;
     PublishProduct=6400; InstallFinalize=6600 }
 foreach ($action in $actions.Keys) { Add-InstallerRow InstallExecuteSequence 'Action,Sequence' "'$action',$($actions[$action])" }
+. "$PSScriptRoot/setup-tables.ps1"
 Invoke-InstallerMethod $db Commit
 foreach ($handle in @($record,$info,$db)) { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($handle) }
 
@@ -113,8 +115,8 @@ while ($row = Invoke-InstallerMethod $propsView Fetch) {
     [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($row)
 }
 Invoke-InstallerMethod $propsView Close
-if ($actual.Manufacturer -cne 'Dimitrios Zografos' -or $actual.ProductVersion -cne '0.99.1' -or
-    $actual.ProductName -cne 'RustyHistorian 1.0.0-rc.1') { throw 'MSI product identity mismatch.' }
+if ($actual.Manufacturer -cne 'Dimitrios Zografos' -or $actual.ProductVersion -cne '0.99.2' -or
+    $actual.ProductName -cne 'RustyHistorian 1.0.0-rc.2') { throw 'MSI product identity mismatch.' }
 foreach ($handle in @($readInfo,$propsView)) { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($handle) }
 $view = Invoke-InstallerMethod $readDb OpenView @("SELECT ~Data~ FROM ~_Streams~ WHERE ~Name~='payload.cab'".Replace('~',[char]96))
 Invoke-InstallerMethod $view Execute

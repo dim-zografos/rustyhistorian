@@ -8,7 +8,7 @@ Start with the [local pressure example](../README.md#quick-start). It exercises 
 
 | Task | Guide |
 |---|---|
-| Getting started | [First measurement and restore](../README.md#quick-start) |
+| Getting started | [Installed first measurement](release/INSTALL.md#first-measurement) · [Disposable example](../README.md#quick-start) |
 | Installation | [Windows](release/INSTALL.md#windows) · [Ubuntu](release/INSTALL.md#ubuntu) · [Provisioning](release/INSTALL.md#provision-a-new-store) |
 | Configuration | [Settings, defaults and limits](operations.md#configuration) · [Example JSON](../examples/server.example.json) |
 | Security | [Trust boundaries](../SECURITY.md) · [Certificate replacement](release/INSTALL.md#certificate-replacement) |
@@ -20,14 +20,14 @@ Start with the [local pressure example](../README.md#quick-start). It exercises 
 | Industrial data model | [Tags, quality and versions](operations.md#tags-and-data-quality) · [Glossary](../GLOSSARY.md) |
 | Data ingestion | [Roles, batches and corrections](design/api-v2.md#roles-and-routes) · [Original sample](../examples/original.json) |
 | Historical retrieval | [Version selection](design/api-v2.md#reading-a-version) · [Comparison and calculations](design/api-v2.md#comparing-and-calculating) · [Query limits](design/api-v2.md#bounded-history-requests) |
-| API reference | [HTTPS v2](design/api-v2.md) · [OpenAPI 3.1](openapi.json) · [Client examples](design/api-v2.md#client-examples) |
+| API reference | [HTTPS v2](design/api-v2.md) · [Numeric intervals](design/api-v2.md#numeric-intervals) · [Live recording](design/api-v2.md#live-recording) · [OpenAPI 3.1](openapi.json) · [Client examples](design/api-v2.md#client-examples) |
 | Store & Forward | [Collector outbox](design/api-v2.md#collector-store--forward) · [Failures and retries](design/api-v2.md#failures-and-retries) |
 
 ## Operate and recover
 
 | Task | Guide |
 |---|---|
-| Administration and monitoring | [Console roles and counters](operations.md#administration-and-monitoring) · [Trusted local commands](design/foreground.md) |
+| Administration and monitoring | [Native desktop client](../desktop/README.md) · [Desktop design review](design/desktop-administration.md) · [Console roles and counters](operations.md#administration-and-monitoring) · [Trusted local commands](design/foreground.md) |
 | Retention and compaction | [Expiry and file lifecycle](operations.md#retention-and-compaction) |
 | Backup and restore | [Capture and recovery protocol](design/backup-restore.md) · [Operator commands](release/INSTALL.md#administration-and-recovery) |
 | Performance and storage sizing | [Measured workload](../benchmarks/release-candidate.md#branded-windows-foreground-qualification) · [Capacity planning](operations.md#storage-sizing) |
@@ -37,4 +37,4 @@ Start with the [local pressure example](../README.md#quick-start). It exercises 
 
 - [Architecture](design/architecture.md) · [Durability contract](adr/0003-durable-acknowledgement.md) · [Version visibility](adr/0030-revision-visibility.md) · [WAL recovery](adr/0033-witness-reclamation.md)
 - [Build and test](release/developer.md) · [Contributing](../CONTRIBUTING.md) · [Conduct](../CODE_OF_CONDUCT.md) · [Security reports](../SECURITY.md#report-privately)
-- [Qualification](release/qualification.md) · [Release gates](release/checklist.md) · [Release notes](release/draft.md) · [Changelog](../CHANGELOG.md) · [Roadmap](../ROADMAP.md)
+- [Qualification](release/qualification.md) · [Release gates](release/checklist.md) · [RC1 notes](release/draft.md) · [Local RC2 draft](release/rc2.md) · [Daily archive validation](release/daily-validation.md) · [Changelog](../CHANGELOG.md) · [Roadmap](../ROADMAP.md)

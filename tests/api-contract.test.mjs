@@ -8,7 +8,7 @@ import { checkWire } from './check-wire.mjs';
 const spec=JSON.parse(readFileSync(new URL('../docs/openapi.json',import.meta.url)));
 test('a bounded history read documents failure and cannot return partial rows with a capacity error',()=>{
   const responses=spec.paths['/v2/history/query'].post.responses;
-  assert.match(responses[422]?.description??'',/512/);
+  assert.match(responses[422]?.description??'',/row, payload and revision/);
   const body={mode:'raw',tag:'1',range:{start_ns:'0'},max_rows:1};
   checkWire('history/query',body,422,{code:'capacity'});
   assert.throws(()=>checkWire('history/query',body,422,{code:'capacity',rows:[]}));

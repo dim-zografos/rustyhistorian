@@ -15,16 +15,20 @@ if (( ! portable_only )) && { ! [[ "$contact" =~ ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9-]
 fi
 binary=${1:-target/release/rustyhistorian}
 out=${2:-dist/linux}
-base=rustyhistorian-1.0.0-rc.1-linux-x86_64
-deb=rustyhistorian_1.0.0-rc.1_amd64.deb
+base=rustyhistorian-1.0.0-rc.2-linux-x86_64
+deb=rustyhistorian_1.0.0-rc.2_amd64.deb
 mkdir -p "$(dirname "$out")"
 mkdir "$out" "$out.stage" "$out.portable"
 out=$(realpath "$out")
 stage="$out.stage"
 portable="$out.portable"
 docs="$stage/usr/share/doc/rustyhistorian"
+install -D -m 755 desktop/target/release/rustyhistorian-admin "$stage/usr/bin/rustyhistorian-admin"
 install -D -m 755 "$binary" "$stage/usr/bin/rustyhistorian"
 install -D -m 644 deployment/linux/rustyhistorian.service "$stage/usr/lib/systemd/system/rustyhistorian.service"
+install -D -m 755 installers/linux/rustyhistorian-setup "$stage/usr/sbin/rustyhistorian-setup"
+install -D -m 644 installers/linux/rustyhistorian.desktop "$stage/usr/share/applications/rustyhistorian.desktop"
+install -D -m 644 assets/brand/mark.svg "$stage/usr/share/icons/hicolor/scalable/apps/rustyhistorian.svg"
 install -d "$docs" "$stage/DEBIAN"
 install -m 644 LICENSE CHANGELOG.md docs/release/INSTALL.md docs/openapi.json "$docs/"
 node scripts/release-inventory.mjs "$docs"
@@ -35,7 +39,7 @@ install -m 755 installers/linux/postinst installers/linux/prerm installers/linux
 fi
 cat "$docs/NOTICE" "$docs/LICENSE" > "$docs/copyright"
 cat "$docs/THIRD-PARTY-LICENSES.txt" >> "$docs/copyright"
-cp "$stage/usr/bin/rustyhistorian" "$stage/usr/lib/systemd/system/rustyhistorian.service" "$docs/"* "$portable/"
+cp "$stage/usr/bin/rustyhistorian-admin" "$stage/usr/bin/rustyhistorian" "$stage/usr/lib/systemd/system/rustyhistorian.service" "$docs/"* "$portable/"
 cp "$portable/"* "$out/"
 tar --sort=name --numeric-owner --owner=0 --group=0 --mtime="@${SOURCE_DATE_EPOCH:-0}" -C "$portable" -czf "$out/$base.tar.gz" .
 if (( ! portable_only )); then

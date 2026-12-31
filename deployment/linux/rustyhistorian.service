@@ -26,6 +26,7 @@ PrivateDevices=yes
 PrivateTmp=yes
 ProtectHome=yes
 ProtectSystem=strict
+ReadWritePaths=-/var/backups/rustyhistorian
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 
 [Install]

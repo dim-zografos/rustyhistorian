@@ -29,24 +29,24 @@ await session(binary,state,async send=>{
     await send({op:'flush'});
   }
   assert.equal((await send({op:'storage_status'})).active_segments,513);
-  await assert.rejects(send({op:'raw',tag:1,range:{start_ns:1},max_rows:1}),
-    {engineCode:'capacity',engineMessage:'capacity exceeded: query exceeds its historical file budget'});
+  assert.equal((await send({op:'raw',tag:1,range:{start_ns:1},max_rows:513})).length,513);
 });
 await provisionTls(lab.path,[1],60000,0,openssl,'127.0.0.1:0',{queryTimeoutMs:30000});
 const reader=await createClient(lab.path,'reader',1,35000);
 const server=await start(binary,lab.path,state,'server.log',false);
 try {
-  const request=async (start,end,limit,status)=>{
+  const request=async (start,end,limit,after)=>{
     const body={mode:'raw',tag:'1',version:'original',range:{start_ns:String(start),end_ns:String(end)},max_rows:limit};
+    if(after) body.after=after;
     const r=await reader.post(server.address,'/v2/history/query',body);
-    assert.equal(r.status,status);
+    assert.equal(r.status,200);
     checkWire('history/query',body,r.status,r.data);
     return r.data;
   };
-  assert.deepEqual(await request(1,514,1,422),{code:'capacity'});
-  const first=await request(1,513,513,200);
-  const last=await request(513,514,1,200);
-  assert.equal(first.next,null);
+  const first=await request(1,514,1);
+  assert.equal(first.rows.length,1);
+  assert(first.next);
+  const last=await request(1,514,512,first.next);
   assert.equal(last.next,null);
   const rows=first.rows.concat(last.rows);
   assert.equal(rows.length,513);
@@ -56,7 +56,7 @@ try {
     assert.equal(row.event.value.value,String(i+1));
     assert.equal(row.event.quality.class,'good');
   }
-  console.log('513 files rejected with HTTP 422 capacity. Split intervals verified all 513 observations.');
+  console.log('513 files verified over loopback HTTPS using two pages at a single commit cut.');
 } finally {
   reader.close();
   await server.terminate();

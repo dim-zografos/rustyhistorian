@@ -40,6 +40,7 @@ pub const MAX_INGEST_GROUP_BATCHES: usize = 4;
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
     pub max_journal_events: u32,
+    /// Native WAL budget in units of 4096 bytes, independent of SQLite metadata.
     pub max_database_pages: u32,
 }
 
@@ -54,12 +55,12 @@ impl Default for Limits {
 
 /// A local RustyHistorian state directory with one exclusive owner.
 pub struct Engine {
-    native: native_wal::Tail,
+    pub(crate) native: native_wal::Tail,
     pub(crate) connection: Connection,
     limits: Limits,
     pub(crate) root: PathBuf,
-    compaction_after: String,
     startup_files: Option<ReadDir>,
+    previous_consolidation_frontier: i64,
     // Drop the database connection before releasing ownership of its state directory.
     owner: Arc<StoreLifetime>,
 }
@@ -158,13 +159,14 @@ impl Engine {
         } else {
             native_wal::Tail::recover(state, &connection, limits, target)?
         };
+        segments::recover_calendar(&root, &connection)?;
         Ok(Self {
             native,
             connection,
             limits,
             root,
-            compaction_after: String::new(),
             startup_files,
+            previous_consolidation_frontier: 0,
             owner: Arc::new(StoreLifetime::new(lock)),
         })
     }
@@ -279,38 +281,44 @@ impl Engine {
         Ok(usage)
     }
 
+    pub fn disk_space(&self) -> Result<(u64, u64), Error> {
+        let wal = self
+            .root
+            .parent()
+            .ok_or(Error::Invalid("missing store root"))?
+            .join(native_wal::WAL);
+        Ok((
+            fs4::available_space(wal)?.min(fs4::available_space(&self.root)?),
+            crate::filesystem::RECOVERY_RESERVE,
+        ))
+    }
+
     /// Durably advance the earliest queryable event time without moving it backwards.
     pub fn advance_retention(&mut self, retained_from_ns: i64) -> Result<i64, Error> {
         retention::advance(&self.connection, retained_from_ns)
     }
 
-    /// One bounded service maintenance step. The foreground reclaim operation
-    /// keeps its original one-segment semantics.
+    /// Pin the current maintenance inputs. Ingestion and queries remain available.
+    pub fn plan_reclamation(&self) -> Result<crate::ReclamationPlan, Error> {
+        self.reclamation(true)
+    }
+    fn reclamation(&self, background: bool) -> Result<crate::ReclamationPlan, Error> {
+        let lease = StoreLifetime::begin_maintenance(&self.owner)?;
+        segments::plan_reclamation(&self.root, &self.connection, lease, background)
+    }
+    pub fn publish_reclamation(
+        &mut self,
+        prepared: crate::PreparedReclamation,
+    ) -> Result<RetentionReport, Error> {
+        prepared.publish(&mut self.connection, &self.owner)
+    }
     pub fn reclaim_background(&mut self) -> Result<RetentionReport, Error> {
-        {
-            let _lease = StoreLifetime::begin_maintenance(&self.owner)?;
-            let cutoff = retention::cutoff(&self.connection)?;
-            if let Some(report) =
-                segments::expire_complete(&self.root, &mut self.connection, cutoff)?
-            {
-                return Ok(report);
-            }
-        }
-        self.reclaim_expired()
+        self.publish_reclamation(self.plan_reclamation()?.prepare()?)
     }
 
-    /// Reclaim one archived segment or one bounded recent batch below the durable cutoff.
+    /// Reclaim one archived generation below the durable cutoff.
     pub fn reclaim_expired(&mut self) -> Result<RetentionReport, Error> {
-        let _lease = StoreLifetime::begin_maintenance(&self.owner)?;
-        let retained_from_ns = retention::cutoff(&self.connection)?;
-        let (expired_rows, retired_segments) =
-            segments::prune_archived(&self.root, &mut self.connection, retained_from_ns)?
-                .map_or((0, 0), |n| (n, 1));
-        Ok(RetentionReport {
-            retained_from_ns,
-            expired_rows,
-            retired_segments,
-        })
+        self.publish_reclamation(self.reclamation(false)?.prepare()?)
     }
 
     /// Count observations below the cutoff that still occupy journal space.
@@ -332,9 +340,34 @@ impl Engine {
         segments::expiration_snapshot(&self.root, &self.connection, cutoff, recent, pin)
     }
 
+    pub fn plan_consolidation(&self) -> Result<Option<crate::ConsolidationPlan>, Error> {
+        let lease = StoreLifetime::begin_maintenance(&self.owner)?;
+        segments::plan_consolidation(&self.root, &self.connection, lease, i64::MAX)
+    }
+
+    /// Avoid repeatedly rewriting a growing partition. A quiet cycle or an
+    /// explicit consolidation still finishes the ordinary daily generation.
+    pub fn plan_background_consolidation(
+        &mut self,
+    ) -> Result<Option<crate::ConsolidationPlan>, Error> {
+        let lease = StoreLifetime::begin_maintenance(&self.owner)?;
+        let frontier = segments::frontier(&self.connection)?;
+        let previous = self.previous_consolidation_frontier;
+        let plan = segments::plan_consolidation(&self.root, &self.connection, lease, previous)?;
+        self.previous_consolidation_frontier = frontier;
+        Ok(plan)
+    }
+    pub fn publish_consolidation(
+        &mut self,
+        prepared: crate::PreparedConsolidation,
+    ) -> Result<CompactionReport, Error> {
+        prepared.publish(&mut self.connection, &self.owner)
+    }
     pub fn compact_segments(&mut self) -> Result<Option<CompactionReport>, Error> {
-        let _lease = StoreLifetime::begin_maintenance(&self.owner)?;
-        segments::compact(&self.root, &mut self.connection, &mut self.compaction_after)
+        let Some(plan) = self.plan_consolidation()? else {
+            return Ok(None);
+        };
+        self.publish_consolidation(plan.prepare()?).map(Some)
     }
 
     /// Remove obsolete files only when no reader can reference an earlier catalogue cut.
@@ -404,7 +437,7 @@ impl Engine {
         tag: TagDefinition,
         metadata: TagMetadata,
     ) -> Result<TagRevision, Error> {
-        tags::create(&mut self.connection, tag, metadata, reception_time()?)
+        self.create_configured_tag(tag, metadata, Default::default())
     }
 
     pub fn update_tag(
@@ -413,14 +446,7 @@ impl Engine {
         expected: i64,
         metadata: TagMetadata,
     ) -> Result<TagRevision, Error> {
-        self.native.invalidate(tag);
-        tags::change(
-            &mut self.connection,
-            tag,
-            expected,
-            TagChange::Edit(metadata),
-            reception_time()?,
-        )
+        self.configure_tag(tag, expected, metadata, None)
     }
 
     pub fn retire_tag(&mut self, tag: TagId, expected: i64) -> Result<TagRevision, Error> {
@@ -694,8 +720,15 @@ impl Engine {
             start_ns: after_ns,
             end_ns: range.end_ns,
         };
-        let files =
-            segments::select_files(&self.root, &self.connection, tag, kind, file_range, visible)?;
+        let files = segments::select_files(
+            &self.root,
+            &self.connection,
+            tag,
+            kind,
+            file_range,
+            visible,
+            mode.ascending(),
+        )?;
         let visibility = self.visibility(version, tag, file_range, visible)?;
         let result = self
             .tail()

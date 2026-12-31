@@ -22,7 +22,7 @@ use rustyhistorian::{MeasurementBackend, TagId};
 use serde::{Deserialize, Serialize};
 use tokio_rustls::TlsAcceptor;
 
-use super::wire::Decimal;
+use super::{retention::Period, wire::Decimal};
 
 const MAX_FILE_BYTES: u64 = 256 * 1024;
 const MAX_CLIENTS: usize = 256;
@@ -43,6 +43,8 @@ struct ConfigFile {
     query_timeout_ms: u64,
     #[serde(default)]
     retention_seconds: Option<i64>,
+    retention_months: Option<u16>,
+    retention_years: Option<u16>,
     backup_directory: Option<PathBuf>,
     server_certificate: PathBuf,
     server_key: PathBuf,
@@ -125,7 +127,7 @@ pub(super) struct Settings {
     pub(super) archive_interval: Duration,
     pub(super) ingest_group_window: Duration,
     pub(super) query_timeout: Duration,
-    pub(super) retention_ns: Option<i64>,
+    pub(super) retention: Option<Period>,
     pub(super) backup_directory: Option<PathBuf>,
     pub(super) acceptor: TlsAcceptor,
     pub(super) clients: HashMap<String, Arc<Principal>>,
@@ -140,6 +142,8 @@ pub(super) struct ConfigSummary {
     ingest_group_window_ms: u64,
     query_timeout_ms: u64,
     retention_seconds: Option<i64>,
+    retention_months: Option<u16>,
+    retention_years: Option<u16>,
     backup_enabled: bool,
     clients: usize,
 }
@@ -152,7 +156,18 @@ impl Settings {
             archive_interval_ms: self.archive_interval.as_millis() as u64,
             ingest_group_window_ms: self.ingest_group_window.as_millis() as u64,
             query_timeout_ms: self.query_timeout.as_millis() as u64,
-            retention_seconds: self.retention_ns.map(|nanos| nanos / 1_000_000_000),
+            retention_seconds: match self.retention {
+                Some(Period::Seconds(n)) => Some(n),
+                _ => None,
+            },
+            retention_months: match self.retention {
+                Some(Period::Months(n)) => Some(n),
+                _ => None,
+            },
+            retention_years: match self.retention {
+                Some(Period::Years(n)) => Some(n),
+                _ => None,
+            },
             backup_enabled: self.backup_directory.is_some(),
             clients: self.clients.len(),
         }
@@ -172,15 +187,11 @@ impl Settings {
         if !(25..=60_000).contains(&config.query_timeout_ms) {
             return Err(invalid("query_timeout_ms must be between 25 and 60000").into());
         }
-        let retention_ns = config
-            .retention_seconds
-            .map(|seconds| {
-                seconds
-                    .checked_mul(1_000_000_000)
-                    .filter(|&nanos| nanos > 0)
-                    .ok_or_else(|| invalid("retention_seconds must be between 1 and 9223372036"))
-            })
-            .transpose()?;
+        let retention = Period::parse(
+            config.retention_seconds,
+            config.retention_months,
+            config.retention_years,
+        )?;
         let clients = clients(config.clients)?;
         let base = path.parent().unwrap_or_else(|| Path::new("."));
         let backup_directory = config
@@ -220,7 +231,7 @@ impl Settings {
             archive_interval: Duration::from_millis(config.archive_interval_ms),
             ingest_group_window: Duration::from_millis(config.ingest_group_window_ms),
             query_timeout: Duration::from_millis(config.query_timeout_ms),
-            retention_ns,
+            retention,
             backup_directory,
             acceptor: TlsAcceptor::from(Arc::new(tls)),
             clients,

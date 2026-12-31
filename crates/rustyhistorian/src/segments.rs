@@ -1,12 +1,23 @@
 // Copyright 2026 Dimitrios Zografos
 // SPDX-License-Identifier: Apache-2.0
 
+mod calendar;
+#[cfg(test)]
+mod daily_tests;
 mod maintenance;
+mod proof;
+pub(crate) use calendar::recover_calendar;
+mod scan;
+pub(crate) use maintenance::visit_interval;
+pub(crate) use scan::{FileSelection, read_cut, select_files};
 
-pub use maintenance::{CompactionReport, ExpirationSnapshot};
+pub use maintenance::{
+    CompactionReport, ConsolidationPlan, ExpirationSnapshot, PreparedConsolidation,
+    PreparedReclamation, ReclamationPlan,
+};
 pub(crate) use maintenance::{
-    IdentityIndex, collect_retired, collect_unreferenced, compact, expiration_snapshot,
-    expire_complete, prune_archived, scan_directory, visit_candidates,
+    IdentityIndex, collect_retired, collect_unreferenced, expiration_snapshot, plan_consolidation,
+    plan_reclamation, scan_directory, visit_candidates,
 };
 
 use std::{
@@ -29,8 +40,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use crate::{
-    Error, MAX_BATCH_PAYLOAD_BYTES, MAX_BATCH_ROWS, Measurement, TagId, TimeRange, ValueKind,
-    columnar, journal,
+    Error, MAX_BATCH_PAYLOAD_BYTES, MAX_BATCH_ROWS, Measurement, columnar, journal,
     lifetime::{Maintenance, StoreLifetime},
     native_wal::{Tail, checkpoint},
     process::Mask,
@@ -39,9 +49,6 @@ use crate::{
 
 pub(crate) const DAY_NS: i64 = 86_400_000_000_000;
 pub(crate) const DIR_NAME: &str = "segments";
-pub(crate) const MAX_SELECTED_FILES: usize = 512;
-pub(crate) const MAX_SELECTED_FILE_BYTES: i64 = 256 * 1024 * 1024;
-const MAX_ACTIVE_ARCHIVE_BYTES: i64 = 1024 * 1024 * 1024;
 const MAX_ARCHIVE_PAYLOAD_BYTES: usize = 8 * 1024 * 1024;
 const MAX_BACKGROUND_ROWS: usize = 16_384;
 const MIN_BACKLOG_ROWS: usize = 1024;
@@ -110,9 +117,66 @@ pub(crate) struct ArchivedFile {
     name: String,
     pub(crate) bytes: i64,
     digest: Vec<u8>,
+    rows: i64,
+    proof: Option<Vec<u8>>,
 }
 
 impl ArchivedFile {
+    /// A single verified group can feed the same DataFusion visibility and
+    /// ordering plan as the WAL. Never materialize a whole day in memory.
+    pub(crate) fn single_group(
+        &self,
+        kind: crate::ValueKind,
+        tag: crate::TagId,
+        range: crate::TimeRange,
+    ) -> Result<Option<RecordBatch>, Error> {
+        let Some(proof) = &self.proof else {
+            return Ok(None);
+        };
+        let path = self.directory.join(&self.name);
+        if !valid_filename(&self.name) || !fs::symlink_metadata(&path)?.is_file() {
+            return Err(Error::Integrity("invalid daily path"));
+        }
+        let end = range.end_ns.map_or(i64::MAX, |v| v - 1);
+        let Some((reader, expected)) = proof::reader(
+            &path,
+            self.bytes,
+            proof,
+            (range.start_ns, end, tag.0, tag.0),
+            true,
+        )?
+        else {
+            return Ok(None);
+        };
+        if reader.metadata().file_metadata().num_rows() != self.rows
+            || reader.schema() != &columnar::batch(kind, &[])?.schema()
+            || !(0..=maintenance::GROUP_ROWS as i64).contains(&expected)
+        {
+            return Err(Error::Integrity("invalid indexed daily metadata"));
+        }
+        let mut count = 0;
+        let mut bytes = 0;
+        let mut selected = Vec::new();
+        for batch in reader.with_batch_size(1024).build()? {
+            for row in columnar::measurements(kind, &batch?)? {
+                count += 1;
+                if row.event.tag == tag
+                    && (range.start_ns..=end).contains(&row.event.event_time.unix_nanos)
+                {
+                    bytes += row.event.payload_bytes();
+                    if bytes > crate::MAX_QUERY_PAYLOAD_BYTES {
+                        return Ok(None);
+                    }
+                    selected.push(row);
+                }
+            }
+        }
+        if count != expected {
+            return Err(Error::Integrity("daily group count differs"));
+        }
+        Ok(Some(columnar::batch(kind, &selected)?))
+    }
+
     pub(crate) fn checked_path(&self) -> Result<String, Error> {
         check_file(&self.directory, &self.name, self.bytes, &self.digest)?
             .into_os_string()
@@ -121,55 +185,12 @@ impl ArchivedFile {
     }
 }
 
-pub(crate) fn select_files(
-    root: &Path,
-    connection: &Connection,
-    tag: TagId,
-    kind: ValueKind,
-    range: TimeRange,
-    visible: i64,
-) -> Result<Vec<ArchivedFile>, Error> {
-    let inclusive_end = range.end_ns.map_or(i64::MAX, |end| end - 1);
-    let mut statement = connection.prepare(
-        "SELECT name, file_bytes, digest FROM segments
-         WHERE kind = ?1 AND min_tag <= ?2 AND max_tag >= ?2 AND max_ns >= ?3 AND min_ns <= ?4
-           AND min_sequence <= ?5
-         LIMIT ?6",
-    )?;
-    let mut rows = statement.query((
-        journal::kind_code(kind),
-        tag.0,
-        range.start_ns,
-        inclusive_end,
-        visible,
-        MAX_SELECTED_FILES as i64 + 1,
-    ))?;
-    let directory = root.join(DIR_NAME);
-    let mut selected = Vec::new();
-    let mut total_bytes = 0i64;
-    while let Some(row) = rows.next()? {
-        let bytes = row.get::<_, i64>(1)?;
-        total_bytes = total_bytes.saturating_add(bytes);
-        if selected.len() == MAX_SELECTED_FILES || total_bytes > MAX_SELECTED_FILE_BYTES {
-            return Err(Error::Capacity("query exceeds its historical file budget"));
-        }
-        selected.push(ArchivedFile {
-            directory: directory.clone(),
-            name: row.get(0)?,
-            bytes,
-            digest: row.get(2)?,
-        });
-    }
-    Ok(selected)
-}
-
 /// A bounded whole-commit prefix selected for independent file preparation.
 pub struct ArchivePlan {
     lease: Maintenance,
     root: PathBuf,
     previous: i64,
     end: i64,
-    available_bytes: i64,
     prefix: Vec<(i64, Measurement)>,
 }
 
@@ -216,27 +237,13 @@ pub(crate) fn plan(
     let Some((_, last)) = prefix.last() else {
         return Ok(None);
     };
-    let available_bytes = MAX_ACTIVE_ARCHIVE_BYTES.saturating_sub(archive_bytes(connection)?);
-    if available_bytes <= 0 {
-        return Err(Error::Capacity("historical file byte limit"));
-    }
     Ok(Some(ArchivePlan {
         lease,
         root: root.to_owned(),
         previous,
         end: last.position.sequence,
-        available_bytes,
         prefix,
     }))
-}
-
-fn archive_bytes(connection: &Connection) -> Result<i64, Error> {
-    Ok(connection.query_one(
-        "SELECT (SELECT coalesce(sum(file_bytes), 0) FROM segments) +
-                (SELECT coalesce(sum(file_bytes), 0) FROM retired_segments)",
-        [],
-        |row| row.get(0),
-    )?)
 }
 
 impl ArchivePlan {
@@ -259,14 +266,9 @@ impl ArchivePlan {
         fs::create_dir_all(&directory)?;
         check_directory(&directory)?;
         let mut files = Vec::with_capacity(groups.len());
-        let mut available_bytes = self.available_bytes;
         for ((day, kind), rows) in groups {
             let prefix = format!("segment-{}-{}-{day}-{kind}", self.previous + 1, self.end);
             let candidate = prepare_segment(&directory, &prefix, kind, day, rows)?;
-            available_bytes -= candidate.file.bytes;
-            if available_bytes < 0 {
-                return Err(Error::Capacity("historical file byte limit"));
-            }
             files.push(candidate);
         }
         sync_directory(&self.root, &directory)?;
@@ -450,6 +452,7 @@ struct WrittenFile {
     bytes: i64,
     digest: [u8; 32],
     keep: bool,
+    proof: Option<Vec<u8>>,
 }
 
 impl WrittenFile {
@@ -472,22 +475,7 @@ impl Drop for WrittenFile {
     }
 }
 
-fn write_segment(
-    directory: &Path,
-    prefix_name: &str,
-    batch: &RecordBatch,
-) -> Result<WrittenFile, Error> {
-    let (name, path, file) = reserve_file(directory, prefix_name)?;
-    let mut candidate = WrittenFile {
-        name,
-        path,
-        bytes: 0,
-        digest: [0; 32],
-        keep: false,
-    };
-    let mut file = file;
-    #[cfg(test)]
-    crate::recovery_tests::checkpoint("unpublished_segment");
+fn encoding(batch: &RecordBatch) -> Result<WriterProperties, Error> {
     // Use standard lossless encodings. Preserve the existing schema, ordering,
     // timestamp precision and exact binary64 bit patterns, including signed zero.
     let mut options =
@@ -508,7 +496,33 @@ fn write_segment(
             .set_column_dictionary_enabled("value".into(), false)
             .set_column_encoding("value".into(), Encoding::BYTE_STREAM_SPLIT);
     }
-    let properties = options.build();
+    Ok(options.build())
+}
+
+fn write_segment(
+    directory: &Path,
+    prefix_name: &str,
+    batch: &RecordBatch,
+) -> Result<WrittenFile, Error> {
+    crate::filesystem::require_space(
+        directory,
+        (batch.get_array_memory_size() as u64)
+            .saturating_mul(2)
+            .saturating_add(1 << 20),
+    )?;
+    let (name, path, file) = reserve_file(directory, prefix_name)?;
+    let mut candidate = WrittenFile {
+        name,
+        path,
+        bytes: 0,
+        digest: [0; 32],
+        keep: false,
+        proof: None,
+    };
+    let mut file = file;
+    #[cfg(test)]
+    crate::recovery_tests::checkpoint("unpublished_segment");
+    let properties = encoding(batch)?;
     {
         #[cfg(test)]
         crate::recovery_tests::io_fault("archive_disk_full", ErrorKind::StorageFull)?;
@@ -617,6 +631,9 @@ impl Segment {
                 self.min_sequence, self.max_sequence, self.rows, self.file.bytes, self.file.digest.as_slice(),
             ],
         )?;
+        if let Some(proof) = &self.file.proof {
+            proof::save(tx, &self.file.name, &self.file.digest, proof)?;
+        }
         Ok(())
     }
 }

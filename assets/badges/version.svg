@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="163" height="24" viewBox="0 0 163 24" role="img" aria-label="Candidate 1.0.0-rc.1">
-  <title>Candidate 1.0.0-rc.1</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="163" height="24" viewBox="0 0 163 24" role="img" aria-label="Candidate 1.0.0-rc.2">
+  <title>Candidate 1.0.0-rc.2</title>
   <clipPath id="b"><rect width="163" height="24" rx="5"/></clipPath>
   <g clip-path="url(#b)"><path fill="#283730" d="M0 0h163v24H0z"/><path fill="#974226" d="M82 0H163v24H82z"/></g>
   <g font-family="Verdana,Arial,sans-serif" font-size="12" fill="white" text-anchor="middle">
-    <text x="41" y="16">Candidate</text><text x="122.5" y="16">1.0.0-rc.1</text>
+    <text x="41" y="16">Candidate</text><text x="122.5" y="16">1.0.0-rc.2</text>
   </g>
 </svg>
