@@ -8,7 +8,7 @@ Start with the [local pressure example](../README.md#quick-start). It exercises 
 
 | Task | Guide |
 |---|---|
-| Getting started | [First measurement and restore](../README.md#quick-start) |
+| Getting started | [Installed first measurement](release/INSTALL.md#first-measurement) · [Disposable example](../README.md#quick-start) |
 | Installation | [Windows](release/INSTALL.md#windows) · [Ubuntu](release/INSTALL.md#ubuntu) · [Provisioning](release/INSTALL.md#provision-a-new-store) |
 | Configuration | [Settings, defaults and limits](operations.md#configuration) · [Example JSON](../examples/server.example.json) |
 | Security | [Trust boundaries](../SECURITY.md) · [Certificate replacement](release/INSTALL.md#certificate-replacement) |

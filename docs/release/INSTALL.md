@@ -5,82 +5,48 @@ Unsigned engineering candidate by Dimitrios Zografos. First-party license Apache
 ## Before installation
 
 1. Obtain the platform checksum list over an authenticated channel. With all four Ubuntu downloads present run `sha256sum --strict -c rustyhistorian-1.0.0-rc.2-linux-x86_64-SHA256SUMS`. On Windows compare `Get-FileHash -Algorithm SHA256 <file>` with its entry in `rustyhistorian-1.0.0-rc.2-windows-x86_64-SHA256SUMS`. The expanded local assembly has a different manifest named SHA256SUMS. A local checksum alone cannot establish authenticity.
-2. Reserve a local, access-controlled volume for the live store and a separate protected location for backups. Budget for WAL, the largest compaction overlap, temporary catalogue files and recovery copies. Keep time synchronized. Production sizing requires a measured workload. Use a local filesystem capable of hard links across the entire state root. Avoid network filesystems and synchronized folders. The server package operates independently of the separately built native administration client. Before testing an upgrade, stop writers, verify a backup and uninstall the earlier preview program files. Use a fresh restore. Never run two preview versions against one store.
-3. Issue a TLS server leaf with its DNS name or IP in subjectAltName and serverAuth usage. Install the PEM chain leaf first, matching private key and trusted client CA. Issue separate clientAuth leaves. Keep the CA signing key off the server. Calculate each leaf's SHA-256 over DER using `openssl x509 -in collector.pem -noout -fingerprint -sha256`. Remove colons and lowercase the 64 hex digits. Protect all private keys and never commit them.
-4. Copy server.example.json into the protected configuration directory as server.json in UTF-8. Keep the template separate from the operational file. Replace both placeholders. Each fingerprint gets exactly one role. Keep clients' private keys on clients. Add only necessary role entries. Relative PEM and backup paths start at the JSON file's directory.
-
-```json
-{
-  "listen":"127.0.0.1:8086",
-  "server_certificate":"server-chain.pem",
-  "server_key":"server-key.pem",
-  "client_ca":"client-ca.pem",
-  "archive_interval_ms":2500,
-  "ingest_group_window_ms":2,
-  "query_timeout_ms":8000,
-  "clients":[
-    {"certificate_sha256":"<collector DER hash>","permission":{"role":"collector","source":"1"}},
-    {"certificate_sha256":"<reader DER hash>","permission":{"role":"reader","tags":["8"]}}
-  ]
-}
-```
-
-TLS 1.3 and client certificates are mandatory. The listener defaults to loopback. Non-loopback requires the explicit `allow_non_loopback` flag, a matching certificate and network allowlist. No installer opens a firewall port. Do not configure production listeners with port zero.
+2. Reserve a local, access-controlled volume for the live store and a separate protected location for backups. Budget for WAL, the largest compaction overlap, temporary catalogue files and recovery copies. Keep time synchronized. Production sizing requires a measured workload. Use a local filesystem capable of hard links across the entire state root. Avoid network filesystems and synchronized folders. The administration application and service are separate processes. Stop writers and verify an independent backup before an upgrade. Never run two preview versions against one store.
 
 ## Windows
 
-Use 64-bit PowerShell 7.5+ as an administrator on the test host. Use a protected, empty Program Files location. The reviewed x64 MSVC executable imports VCRUNTIME140.dll and the Universal CRT. Verify the supported Microsoft x64 Visual C++ runtime is installed before starting. Use the organization's approved runtime package. The MSI installs payload only. The ZIP is a portable alternative. Extract it under an administrator-owned directory with no user write access. Verify content before running privileged scripts. Keep the entire folder together.
+1. On a fresh Windows x64 evaluation host, verify the MSI checksum. Install the Microsoft Visual C++ x64 Redistributable and enable .NET Framework 4.8 if requested. Administration requires an interactive desktop and a working OpenGL driver. The service runs independently.
+2. Open the MSI from the account that will operate Administration. Review the unsigned publisher warning and the Apache-2.0 information. Choose a new direct subfolder of Program Files. Keep the default data path or choose a fresh local NTFS path like `D:\RustyHistorian\data`. Allow at least 9 GiB free on each volume. Keep the separate runtime reserve and size the store for the workload.
+3. Check the user SID, loopback port (default 8086) and optional desktop shortcut before approving UAC. Setup initializes the store, generates credentials and starts the automatic RustyHistorian service under Local Service. Recovery requests restart after 5 seconds, 30 seconds and 5 minutes. Setup probes mutual TLS and the native writer.
+4. Launch **RustyHistorian Administration** from Finish or the Start menu. Check the service and writer indicators. Closing the window leaves the service running.
 
-```powershell
-$msi = (Resolve-Path .\rustyhistorian-1.0.0-rc.2-windows-x86_64.msi).Path
-$job = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart" -Wait -PassThru
-if ($job.ExitCode -ne 0) { throw "MSI result $($job.ExitCode)" }
-$bin = "$env:ProgramFiles\RustyHistorian"
-$root = "$env:ProgramData\RustyHistorian"
-New-Item -ItemType Directory -Path $root -ErrorAction Stop
-icacls.exe $root /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F'
-if ($LASTEXITCODE) { throw 'ACL setup failed' }
-New-Item -ItemType Directory -Path "$root\config","$root\data","$root\logs","$root\backups" -ErrorAction Stop
-```
+For unattended deployment from the intended user account, use `msiexec.exe /i rustyhistorian-1.0.0-rc.2-windows-x86_64.msi /qn /norestart`. Set `RHOWNER` to the approved account SID when deploying as SYSTEM. Optional properties are `INSTALLDIR`, `DATADIR`, `RHPORT` and `DESKTOP=1`. Existing registered stores retain the original owner, port, credentials and data location. Inspect `LastFailure` under `HKLM\SOFTWARE\RustyHistorian\Setup` and the Windows Installer and SCM events after a failure. Never delete or initialize over a partially populated directory.
 
-Override `INSTALLDIR` on the MSI command line if required. Only create a **fresh** root this way. Reject pre-existing directories or reparse points. Inspect ACLs including the owner and parent before adding secrets. Put server.json and PEM files in config. For a new store only, run the common provisioning steps below with `$bin\rustyhistorian.exe` and `$root\data`. Register from the protected directory, optionally supplying absolute `-Config` and `-DataDirectory` paths. Use `-Startup Demand` for preflight until verified.
+The MSI keeps configuration, access, integration, logs and backups under `%ProgramData%\RustyHistorian`. The shortcut uses the protected `access\admin.json` profile. Only administrators may delegate the collector key. Service access to working files uses its service SID. Setup creates no firewall rules or system trust entries.
 
-```powershell
-& "$bin\Service.ps1" -Action Register -Startup Demand
-icacls.exe $root /grant:r 'NT SERVICE\RustyHistorian:RX'
-if ($LASTEXITCODE) { throw 'Root permission failed' }
-icacls.exe "$root\config" /grant:r 'NT SERVICE\RustyHistorian:(OI)(CI)RX'
-if ($LASTEXITCODE) { throw 'Config permission failed' }
-foreach ($folder in 'data','backups','logs') {
-    icacls.exe "$root\$folder" /grant:r 'NT SERVICE\RustyHistorian:(OI)(CI)M'
-    if ($LASTEXITCODE) { throw 'Service permission failed' }
-}
-Start-Service RustyHistorian
-Get-Service RustyHistorian
-```
-
-The service runs as LocalService with its service SID. Confirm effective permissions on inherited files, private key, binary and any custom locations. Check mTLS readiness, queries, storage and backup. Then use `Set-Service RustyHistorian -StartupType Automatic`. Verify with `sc.exe qc RustyHistorian` and `sc.exe qfailure RustyHistorian`. Restart delays after a crash are 5 s, 30 s and 5 min. Use `Stop-Service RustyHistorian` for a controlled stop. Inspect SCM events in the System log and operator diagnostics. The logs directory is for protected diagnostic exports. No rotating Windows application log is promised.
+The ZIP is for manual deployments. Extract to a protected directory and use the manual provisioning section. Use Service.ps1 only for this model with PowerShell 7.5+, explicit data and configuration paths and reviewed service SID permissions. Never register a second service over the managed MSI.
 
 ## Ubuntu
 
-On the target use `sudo apt install ./rustyhistorian_1.0.0-rc.2_amd64.deb` with approved dependency sources. The package provisions the system identity and installs the unit without starting a listener. Reserve the account name and ensure no conflicting account exists. Keep configuration in /etc/rustyhistorian owned by root:rustyhistorian with directory mode 0750 and files 0640. State uses /var/lib/rustyhistorian with mode 0700 owned by rustyhistorian. Use a local ext4 or XFS test volume. Validate the actual mount and flush guarantees separately.
-
-For the portable build verify and unpack the tarball to an empty staging directory. Run the contained executable in the foreground with a dedicated non-root account. For system integration prefer the package. A manual installation must provide the same account, file ownership, /usr/bin/rustyhistorian, unit, directories and daemon-reload.
-
-Run initial provisioning as the service account. For online backup create a separate private writable directory outside the state tree. The unit uses ProtectSystem=strict. Allow that specific directory with a systemctl edit drop-in under [Service] using `ReadWritePaths=/var/backups/rustyhistorian`, then reload. Use an independent volume for survivability.
+On a fresh Ubuntu 24.04 x86-64 host with systemd, install the DEB and choose the intended local login. Run these commands from that user's graphical session.
 
 ```sh
-sudo -u rustyhistorian /usr/bin/rustyhistorian check-config /etc/rustyhistorian/server.json
-sudo systemctl daemon-reload
-sudo systemctl start rustyhistorian
+sudo apt install ./rustyhistorian_1.0.0-rc.2_amd64.deb
+sudo rustyhistorian-setup "$(id -un)"
 systemctl status rustyhistorian
-sudo journalctl -u rustyhistorian --since today
-# After client verification
-sudo systemctl enable rustyhistorian
 ```
 
-The service notifies readiness, restarts on failure and limits repeated starts. Stop with `sudo systemctl stop rustyhistorian`. Investigate the journal and resolve the fault before resetting a failed unit.
+Open RustyHistorian Administration in the application menu. On headless systems use the HTTPS interface. The setup command requires fresh directories, provisions certificates and enables the unit. It checks the authenticated profile as the selected user. The service uses private state in /var/lib/rustyhistorian, configuration in /etc/rustyhistorian and backups in /var/backups/rustyhistorian. Access and integration credentials live under /etc/rustyhistorian-local. Inspect `journalctl -u rustyhistorian` before retrying a failed start. Never rerun initialization on a populated node.
 
+The portable tarball supports foreground use with a dedicated non-root account. Provide the configuration and access controls manually. Use the DEB for the native unit, desktop launcher and first-run helper.
+
+## First measurement
+
+1. Fresh setup registers source 1 at epoch 1 with unlimited retention. In Tags create float tag 8 on source 1 named Pump.Pressure with engineering unit bar. Leave recording at All. Check the policy and source in tag properties.
+2. Assign the dedicated collector to one trusted local application. Move only integration/ca.pem, collector.pem and collector.key to that application's private credential directory through an administrator-controlled channel. Restrict key access to its identity. Never give it the Administration profile. Keep the server binding on loopback.
+3. Configure its HTTPS client for TLS 1.3, server verification via ca.pem and mutual authentication using the collector pair. POST the included original.json unchanged to `https://127.0.0.1:8086/v2/ingest` as application/json. Expect one receipt. A retry of that exact payload returns the same position with replayed true. See the bundled api-v2.md for wire types and failure handling.
+4. In sample inspection compare ORIGINAL and LATEST for tag 8 from 2025-01-01 00:00 UTC through 00:01. Both contain 5.2 bar with source status 192. The initial local reader covers IDs 1 through 4096. Use explicit reviewed scopes for additional tags.
+5. In Backups request a new name such as first-check. Record the returned commit. Copy the completed package to a protected independent volume with the matching configuration and recovery instructions.
+
+Setup creates separate operator, tag administrator, reader, backup and collector identities with one-year leaf lifetimes. No historical editor is enabled. The installation CA private key is discarded. Plan a controlled replacement with an offline CA well before expiration. For an additional collector, authorize a new clientAuth certificate fingerprint and source in the protected configuration, with the corresponding CA in client_ca. Register new source IDs through the exclusive local command interface. Validate, restart and verify both permitted and denied calls. Do not copy the existing collector identity to additional clients.
+
+## Manual configuration
+
+For portable installations, issue the server certificate with an IP subject alternative name and serverAuth usage. Keep the CA signing key offline. Use separate clientAuth leaves and hash each DER leaf with SHA-256. Place the 64 lowercase hex characters in server.example.json in place of its placeholder. Review all roles and scopes, save as server.json and protect the private keys. Relative paths resolve from the configuration file. A remote listener requires explicit allow_non_loopback, a matching certificate and network controls.
 ## Provision a new store
 
 Substitute real local paths. Never initialize over existing state. Run `rustyhistorian check-config CONFIG`, `rustyhistorian init STATE` and `rustyhistorian run STATE` with exclusive access. Enter each local JSON request on its own line. Require ready and successful replies. Close standard input to exit before service startup.
@@ -107,5 +73,6 @@ Expect native. For later tag changes use a tag_admin client. Authenticate a regi
 - Configuration inputs are capped at 256 KiB. Archive interval and query timeout accept 25–60000 ms. Group window is 0–10 ms, default 0. Review drafted changes offline. After backup and review of the deletion policy set at most one positive global period in `retention_seconds`, `retention_months` or `retention_years`. Calendar periods use UTC and clamp to the last valid date. Omit all three to disable expiry. The cutoff advances against server time and excludes older event times even on retry. Removing the setting cannot revive expired history. Automatic compaction may temporarily require both old and new segments.
 - Configure an existing private backup_directory and a separate backup permission. Capture a named online backup from /admin or the API. Preserve the package and client position at the returned commit. Alternatively stop and run `rustyhistorian backup STATE NEW_PACKAGE`. Protect configuration, keys and collector outboxes separately. Store copies away from the source volume. Monitor space independently.
 - Restore offline with `rustyhistorian restore PACKAGE NEW_STATE` to an absent, protected path. Reapply ACLs. Verify the returned counts, metadata, ORIGINAL and LATEST, quality, expiry cutoff and a known retry via an isolated service. Account for all later writes from client evidence before reconnecting. Never overwrite the source during a restore.
-- Upgrade only after validating a recovery copy and stopping collectors and service. On Windows run `Service.ps1 -Action Remove` with matching paths, then uninstall the prior MSI with `msiexec.exe /x <prior-msi>`. Install the new package, check configuration, register and verify again. On Ubuntu run apt install on the newer package, recheck configuration and permissions and explicitly start and verify. For rollback stop and use the matching old executable and recovery copy. Do not assume format downgrade.
-- For removal deregister Windows first, then uninstall the MSI. For Ubuntu use `sudo apt remove rustyhistorian`. The external data, configuration, backups and secrets remain. Retain the identity and protect those paths until a separately authorized disposal.
+- Before upgrade, verify a recovery copy and stop acquisition. MSI replaces the RC1 program payload. Unmanaged services and existing unmanaged data require a separate migration rehearsal. Preserve the old binary, configuration and credentials, stop and deregister the old service with its exact paths and verify the RC1 backup with RC2 in a separate location. Never point a fresh installation at existing unmanaged data. Use the manual package to operate a restored, separately managed installation. Roll back with the original RC1 backup and reconcile subsequent deliveries.
+- On Ubuntu upgrade the package with apt. Previously enabled units restart after validation. Inspect ownership and confirm the writer before resuming.
+- Remove managed packages with Installed Apps or `sudo apt remove rustyhistorian`. State, keys, configuration and backups remain. Protect them until explicitly retired. Never delete data to repair installation metadata.

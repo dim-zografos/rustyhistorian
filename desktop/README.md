@@ -1,6 +1,6 @@
 # RustyHistorian Administration
 
-Local desktop client for a running RustyHistorian service. The same Rust sources target Windows and Ubuntu graphical sessions. No browser, WebView, external site or display on the service process is required. This is a local development build. The published RC1 packages predate this client.
+Local desktop client for a running RustyHistorian service. The same Rust sources target Windows and Ubuntu graphical sessions. No browser, WebView, external site or display on the service process is required. RC2 packages include the client. The published RC1 packages predate it. Use the installed shortcut and [local setup guide](../docs/release/INSTALL.md) for automatic profile selection.
 
 ![Native Windows operator session with a disposable loopback historian](../docs/images/desktop.png)
 

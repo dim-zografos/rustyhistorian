@@ -1,6 +1,8 @@
 # Changelog
 
-## 1.0.0-rc.2 (local, unreleased)
+## 1.0.0-rc.2 (unreleased)
+
+- Package native Administration with the service. Add local mutual TLS provisioning, Windows Installer setup and a one-time Ubuntu setup command.
 
 - Add revisioned live recording policies, ordered per-tag delivery and durable retry decisions. Existing lossless ingestion remains unchanged.
 - Add native tag properties, loopback certificate profiles and global calendar retention. Keep the native client in its own workspace.

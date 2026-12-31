@@ -1,10 +1,10 @@
 # Local candidate status
 
-31 December 2026. Development checkout based on the RC1 release. No new tag, remote change or distributed package. The server, native desktop workspace, API schema and local package gates are aligned to 1.0.0-rc.2. See [the internal draft](release/rc2.md). Preserve the [RC1 qualification record](release/qualification.md) separately.
+31 December 2026. Development checkout based on the RC1 release. RC2 packaging work is undergoing installed validation. The server, native desktop workspace, API schema and local package gates are aligned to 1.0.0-rc.2. See [the internal draft](release/rc2.md). Preserve the [RC1 qualification record](release/qualification.md) separately.
 
 ## Local administration
 
-The [native desktop](../desktop/README.md) implements the [reviewed workflows](design/desktop-administration.md) with a translucent dark window, role-specific navigation, compact tag and source tables, storage and retention, backup requests, sample inspection and settings. No browser, WebView, charts or notification service required. The client automatically opens the current user's local profile over loopback HTTPS. One file can reference separate client identities. The service still authorizes each operation. Changing profiles clears the view, drafts and edit histories. No credentials are provisioned automatically. The existing authenticated web assets remain available. Native Ubuntu execution and distribution of the client remain unverified.
+The [native desktop](../desktop/README.md) implements the [reviewed workflows](design/desktop-administration.md) with a translucent dark window, role-specific navigation, compact tag and source tables, storage and retention, backup requests, sample inspection and settings. No browser, WebView, charts or notification service required. The client automatically opens the current user's local profile over loopback HTTPS. One file can reference separate client identities. The service still authorizes each operation. Changing profiles clears the view, drafts and edit histories. The MSI and Ubuntu first-run command generate local credentials in protected folders. The existing authenticated web assets remain available. Native Ubuntu execution and distribution of the client remain unverified.
 
 ## Recording and retention since RC1
 
@@ -33,6 +33,12 @@ A single probe over 2015–2024 monthly event dates returned 12, 60 and 120 floa
 The private, unsigned Windows server MSI and ZIP at `854da53` passed payload and checksum verification. The extracted server passed the mTLS quick start, local desktop connection and global retention fixtures, plus [dense daily and mixed calendar restore](release/daily-validation.md#restored-history-on-the-packaged-executable). See [package scope and hashes](release/rc2.md#private-windows-build). The [packaged text fixture](release/daily-validation.md#one-retained-file-over-1-gib-on-the-packaged-server) retained 1,101,527,766 bytes in one daily file and verified its full digest after restore. A three-point retry still took 5.78 seconds after restore. Native desktop packaging, Ubuntu packages, deployed service checks and cross-platform recovery remain open.
 
 The packaged foreground server passed TLS rotation, the service fixture including lost replies, the installed-client rehearsal and a two-page HTTPS read of 513 files at one commit. The [Windows upgrade rehearsal](release/rc2.md#foreground-upgrade-rehearsal) verified a tagged RC1 backup with RC2 and tested rollback through the original backup plus source replay.
+
+## Installation verification
+
+Both locked workspaces now feed the package inventory. Windows package assembly verified 20 cabinet members and the combined dependency graph. A Windows foreground setup rehearsal used generated credentials, an independent HTTPS client and the packaged executables. Six live policy-controlled and four lossless signals produced 500 scheduled values, plus a late original. The 320 selected originals, including that backfill, matched both history views after reopen and separate restore. The five-second mixed exercise measured 97.9 submissions/s. It checks installation behavior only. Earlier parallel live requests received retryable busy responses. The client preserves delivery numbers during bounded retries.
+
+Production and public pre-release decisions require separate evidence. Local assemblies with residual build paths are excluded from distribution. The hosted procedure exercises the generated MSI and DEB on disposable images. These images contain developer tools. Clean Windows 11, UAC desktop interaction, actual reboot and physical fault checks remain separate. Existing installations with manually registered services require explicit administrator migration.
 
 ## Release blockers
 
