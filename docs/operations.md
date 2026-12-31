@@ -4,7 +4,7 @@ Use the [installation guide](release/INSTALL.md) to create a fresh isolated node
 
 ## Configuration
 
-Start with [server.example.json](../examples/server.example.json). Replace the two fingerprint placeholders. Relative certificate and backup paths start at the JSON file's directory. Protect the file and private key from other accounts. Validate the candidate file as the service user before a controlled restart. Unknown configuration fields are rejected.
+For a managed node, preserve the generated configuration. For manual setup start with [server.example.json](../examples/server.example.json). Replace the two fingerprint placeholders. Relative certificate and backup paths start at the JSON file's directory. Protect the file and private key from other accounts. Validate the candidate file as the service user before a controlled restart. Unknown configuration fields are rejected.
 
 | Setting | Default or requirement | Effect |
 |---|---|---|
@@ -29,7 +29,7 @@ An editor can import distinct original occurrences or explicitly correct an inst
 
 ## Administration and monitoring
 
-Use the [local desktop application](../desktop/README.md) with a private local profile and one certificate per configured role. The application opens the current user’s default profile at launch. Operators can review service and storage counters, tag administrators manage the registry and backup operators initiate capture. Readers can compare observations. Refresh before relying on a snapshot. Closing the application leaves the service running. The existing embedded routes remain available to authorized clients while desktop qualification is pending.
+Use the [local desktop application](../desktop/README.md) with a private local profile and one certificate per configured role. The installed shortcut selects its provisioned profile. Direct launch without arguments reads the current user’s default profile. Operators can review service and storage counters, tag administrators manage the registry and backup operators initiate capture. Readers can compare observations. Refresh before relying on a snapshot. Closing the application leaves the service running. The existing embedded routes remain available to authorized clients while desktop qualification is pending.
 
 Record readiness, committed and archived sequence, queues, pending expiry, history timeouts, maintenance errors, free space and the last verified backup. Observe rates over comparable intervals. Correlate with Windows SCM events or the systemd journal. A responsive listener alone cannot establish recoverability.
 

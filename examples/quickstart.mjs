@@ -105,6 +105,8 @@ try {
   console.log('First receipt',saved.receipts[0]);
   assert.equal(saved.receipts[0].replayed,false);
   assert.equal((await api('collector','ingest',first)).receipts[0].replayed,true);
+  const submission=JSON.parse(command(process.execPath,['examples/send.mjs','--send-example',lab,app.address.split(':')[1]]));
+  assert.deepEqual(submission.receipts,[{...saved.receipts[0],replayed:true}]);
   await api('reader','ingest',first,403);
   const other = Array.from({length:59},(_,j)=>event(j+1,
     Number((5.2+0.12*Math.sin(j/5)+0.04*Math.sin(j/2)+(j>=19&&j<27?0.35:0)).toFixed(3))));

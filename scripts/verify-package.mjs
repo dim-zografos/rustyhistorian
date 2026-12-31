@@ -17,7 +17,7 @@ const base='rustyhistorian-1.0.0-rc.2-'+(win?'windows':'linux')+'-x86_64';
 const binary=win?'rustyhistorian.exe':'rustyhistorian';
 const admin=win?'rustyhistorian-admin.exe':'rustyhistorian-admin';
 const names=[admin,'LICENSE','NOTICE','AUTHORS.md','CHANGELOG.md','THIRD_PARTY_NOTICES.md','THIRD-PARTY-LICENSES.txt','INSTALL.md','api-v2.md',
-  'openapi.json','sbom.cdx.json','original.json','query.json','server.example.json','read.mjs','read.py','Read-History.ps1','build.json',binary,...(win?['Service.ps1',base+'.zip',base+'.msi']:
+  'openapi.json','sbom.cdx.json','original.json','query.json','server.example.json','read.mjs','send.mjs','read.py','Read-History.ps1','build.json',binary,...(win?['Service.ps1',base+'.zip',base+'.msi']:
     ['rustyhistorian.service','copyright',base+'.tar.gz',...(portableOnly?[]:['rustyhistorian_1.0.0-rc.2_amd64.deb'])])].sort();
 assert.deepEqual(readdirSync(dir).sort(),[...names,'SHA256SUMS'].sort());
 const bytes=file=>{
@@ -62,7 +62,7 @@ assert.equal(metadata.signed,false);
 assert.equal(metadata.distribution,distributionFor(process.env,metadata.packagingHead));
 assert.equal(metadata.executableSha256,createHash('sha256').update(bytes(binary)).digest('hex'));
 assert.deepEqual(bytes('openapi.json'),readFileSync('docs/openapi.json'));
-for (const file of ['server.example.json','original.json','query.json','Read-History.ps1','read.py','read.mjs']) {
+for (const file of ['server.example.json','original.json','query.json','Read-History.ps1','read.py','read.mjs','send.mjs']) {
   assert.deepEqual(bytes(file),readFileSync(join('examples',file)));
 }
 assert.match(metadata.packagingHead,/^[0-9a-f]{40}$/);

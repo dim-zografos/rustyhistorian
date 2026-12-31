@@ -10,7 +10,7 @@
       "name": "Apache License 2.0",
       "identifier": "Apache-2.0"
     },
-    "description": "HTTP/1.1 over TLS 1.3. Certificate fingerprint roles, semantic validation and delivery rules are documented in api-v2.md."
+    "description": "HTTP/1.1 over TLS 1.3 with a pinned client certificate role per request. A fresh managed installation registers source 1 at epoch 1. Create tags before writing. Send identifiers, integer values and nanosecond timestamps as decimal strings. Read api-v2.md before retrying a delivery."
   },
   "servers": [
     {
@@ -26,7 +26,7 @@
     "/v2/health": {
       "get": {
         "operationId": "health",
-        "summary": "Listener readiness",
+        "summary": "Authenticated listener readiness. Use operations/status for writer health.",
         "x-role": "registered",
         "responses": {
           "200": {
@@ -171,7 +171,7 @@
     "/v2/ingest/live": {
       "post": {
         "operationId": "ingestLive",
-        "summary": "Apply the tag recording rule to one ordered delivery",
+        "summary": "Record one per-tag delivery. A filtered outcome has no receipt. Retry only the last identical delivery.",
         "x-role": "collector",
         "requestBody": {
           "required": true,
