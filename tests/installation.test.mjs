@@ -36,7 +36,7 @@ test('the installed UI rehearsal is owner-only and uses a same-run package on a 
   }
   const script=source('tests/hosted-wizard.ps1');
   for(const field of ['github-hosted','GITHUB_REF_PROTECTED','GITHUB_TRIGGERING_ACTOR','workflow_dispatch',
-    'Windows Server 2022','Start-Process','CloseMainWindow','--probe']) assert(script.includes(field),field);
+    'Windows Server 2022','Start-Process','CloseMainWindow','--probe','LaunchAdmin','Report-WindowFailure','-RedirectStandardError']) assert(script.includes(field),field);
 });
 
 test('every page uses a complete focus loop and Progress starts on its only interactive control',()=>{
