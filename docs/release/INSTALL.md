@@ -9,7 +9,7 @@ Unsigned engineering candidate by Dimitrios Zografos. First-party license Apache
 
 ## Windows
 
-1. On a fresh Windows x64 evaluation host, verify the MSI checksum. Install the Microsoft Visual C++ x64 Redistributable and enable .NET Framework 4.8 if requested. Administration requires an interactive desktop and a working OpenGL driver. The service runs independently.
+1. On a fresh Windows x64 evaluation host, verify the MSI checksum. Install the Microsoft Visual C++ x64 Redistributable and enable .NET Framework 4.8 if requested. Administration requires an interactive desktop, DirectComposition and a compatible Direct3D 12 device. The service runs independently.
 2. Open the MSI from the account that will operate Administration. Review the unsigned publisher warning and the Apache-2.0 information. Choose a new direct subfolder of Program Files. Keep the default data path or choose a fresh local NTFS path like `D:\RustyHistorian\data`. Allow at least 9 GiB free on each volume. Keep the separate runtime reserve and size the store for the workload.
 3. Check the user SID, loopback port (default 8086) and optional desktop shortcut before approving UAC. Setup initializes the store, generates credentials and starts the automatic RustyHistorian service under Local Service. Recovery requests restart after 5 seconds, 30 seconds and 5 minutes. Setup probes mutual TLS and the native writer.
 4. Launch **RustyHistorian Administration** from Finish or the Start menu. Check the service and writer indicators. Closing the window leaves the service running.
@@ -18,21 +18,32 @@ For unattended deployment from the intended user account, use `msiexec.exe /i ru
 
 The MSI keeps configuration, access, integration, logs and backups under `%ProgramData%\RustyHistorian`. The shortcut uses the protected `access\admin.json` profile. Only administrators may delegate the collector key. Service access to working files uses its service SID. Setup creates no firewall rules or system trust entries.
 
+If the window does not open, check the installed profile from PowerShell as the intended operator. The probe verifies the certificate, service and native writer without using a graphics device. A successful probe with no window points to a separate launch or display problem. Check the interactive session and display driver before changing credentials.
+
+```powershell
+$admin = Join-Path $env:ProgramFiles 'RustyHistorian\rustyhistorian-admin.exe'
+$profilePath = Join-Path $env:ProgramData 'RustyHistorian\access\admin.json'
+$probe = Start-Process $admin -ArgumentList ('--probe "' + $profilePath + '"') -Wait -PassThru -WindowStyle Hidden
+if ($probe.ExitCode -ne 0) { throw 'Check operator permissions, credentials and service readiness.' }
+```
+
+For a custom installation, set `$admin` to the installed application path.
+
 The ZIP is for manual deployments. Extract to a protected directory and use the manual provisioning section. Use Service.ps1 only for this model with PowerShell 7.5+, explicit data and configuration paths and reviewed service SID permissions. Never register a second service over the managed MSI.
 
 ## Ubuntu
 
-On a fresh Ubuntu 24.04 x86-64 host with systemd, install the DEB and choose the intended local login. Run these commands from that user's graphical session.
+On a fresh Ubuntu 24.04 x86-64 host with systemd, install the DEB with its recommended desktop libraries and choose the intended local login. Run these commands from that user's graphical session. For disconnected installations, stage the DEB and its Ubuntu dependencies in a trusted local package source first.
 
 ```sh
-sudo apt install ./rustyhistorian_1.0.0-rc.2_amd64.deb
+sudo apt install --install-recommends ./rustyhistorian_1.0.0-rc.2_amd64.deb
 sudo rustyhistorian-setup "$(id -un)"
 systemctl status rustyhistorian
 ```
 
 Open RustyHistorian Administration in the application menu. On headless systems use the HTTPS interface. The setup command requires fresh directories, provisions certificates and enables the unit. It checks the authenticated profile as the selected user. The service uses private state in /var/lib/rustyhistorian, configuration in /etc/rustyhistorian and backups in /var/backups/rustyhistorian. Access and integration credentials live under /etc/rustyhistorian-local. Inspect `journalctl -u rustyhistorian` before retrying a failed start. Never rerun initialization on a populated node.
 
-The portable tarball supports foreground use with a dedicated non-root account. Provide the configuration and access controls manually. Use the DEB for the native unit, desktop launcher and first-run helper.
+The portable tarball supports foreground use with a dedicated non-root account. Provide the configuration and access controls manually. Use the DEB for the native unit, desktop launcher and first-run helper. For a graphical client, provide the libraries listed by `dpkg-deb -f rustyhistorian_1.0.0-rc.2_amd64.deb Recommends`. X11 requires libxkbcommon-x11-0 in addition to libxkbcommon0. A headless profile probe does not load these libraries.
 
 ## First measurement
 

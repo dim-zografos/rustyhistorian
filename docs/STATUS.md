@@ -1,6 +1,6 @@
 # Local candidate status
 
-31 December 2026. [PR 6](https://github.com/dim-zografos/rustyhistorian/pull/6) merged after [six required checks](https://github.com/dim-zografos/rustyhistorian/actions/runs/52981605696). RC2 packaging work is undergoing installed validation. The server, native desktop workspace, API schema and local package gates are aligned to 1.0.0-rc.2. See [the internal draft](release/rc2.md). Preserve the [RC1 qualification record](release/qualification.md) separately.
+1 January 2027. [PR 9](https://github.com/dim-zografos/rustyhistorian/pull/9) merged after [six required checks](https://github.com/dim-zografos/rustyhistorian/actions/runs/52999215144). RC2 packaging work is undergoing installed validation. The server, native desktop workspace, API schema and local package gates are aligned to 1.0.0-rc.2. See [the release draft](release/rc2.md). Preserve the [RC1 qualification record](release/qualification.md) separately.
 
 ## Local administration
 
@@ -42,6 +42,6 @@ The [installed rehearsal](release/installed-rc2.md) passed on Windows Server 202
 
 ## Release blockers
 
-The second Windows installation rehearsal passed silent setup but failed the interactive completion check. See the [rehearsal record](release/installed-rc2.md#follow-up-assembly). The [paired comparison](https://github.com/dim-zografos/rustyhistorian/actions/runs/52998418182) reproduced the original stall at Progress and reached Finish on the corrected focus loop. No responsive Administration window was observed after Finish. Hold promotion until the native launch is verified.
+The [paired comparison](https://github.com/dim-zografos/rustyhistorian/actions/runs/52998418182) reproduced the original stall at Progress and reached Finish on the corrected focus loop. The [follow-up diagnosis](release/installed-rc2.md#windows-launch-diagnosis) isolated a second problem with OpenGL on Server 2022. Rebuild and verify the Windows installer with the Direct3D 12 client before promotion. Preserve the separate clean-host, UAC and reboot checks.
 
 The [capacity](adr/0038-capacity-retention.md) and [query windows](adr/0039-windowed-history.md) changes are in local testing. See [local large-file measurements](release/daily-validation.md). The Windows foreground unfiltered 30- and 60-minute runs passed on the same local build. Native platform qualification of calendar hard links and the [production checklist](release/checklist.md) remain open. No implicit migration or production qualification.

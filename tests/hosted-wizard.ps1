@@ -91,7 +91,7 @@ function Report-WindowFailure {
             Write-Output "Direct start exited with $($direct.ExitCode)"
             $details=Get-Content $err -Raw -ErrorAction SilentlyContinue
             if ($details) {
-                foreach($label in 'glutin','OpenGL','EGL','WGL','config','pixel format','context','shader','GLSL','winit','window','display','panicked','Usage:','not supported','not available','permission denied'){
+                foreach($label in 'glutin','OpenGL','EGL','WGL','wgpu','DX12','D3D12','DXGI','adapter','surface','config','pixel format','context','shader','GLSL','winit','window','display','panicked','Usage:','not supported','not available','permission denied'){
                     if($details -match [regex]::Escape($label)){Write-Output "Diagnostic marker $label"}
                 }
                 # Limit to a short graphics diagnostic. Never emit traces, profile contents or paths.
@@ -130,13 +130,15 @@ try {
     }while(!$app -and [DateTime]::UtcNow -lt $deadline)
     $profile=Join-Path $root 'access\admin.json'
     $probe=Start-Process $desktop -ArgumentList ('--probe "'+$profile+'"') -WindowStyle Hidden -Wait -PassThru
-    if($probe.ExitCode){throw 'Installed credentials failed'}
+    if($probe.ExitCode -ne 0){throw 'Installed credentials failed'}
     Write-Output 'Installed profile and writer verified after Finish'
     if(!$app -or @($app).Count -ne 1 -or !$app.Responding){
         Report-WindowFailure
         throw 'No responsive native window from Finish'
     }
-    if(!$app.CloseMainWindow() -or !$app.WaitForExit(20000) -or $app.ExitCode){throw 'Desktop did not close normally'}
+    # Keep a process handle so Windows PowerShell can read the exit code after close.
+    $null=$app.Handle
+    if(!$app.CloseMainWindow() -or !$app.WaitForExit(20000) -or $app.ExitCode -ne 0){throw 'Desktop did not close normally'}
     if((Get-Service RustyHistorian).Status -ne 'Running'){throw 'Service stopped with desktop'}
 } finally {
     $env:Path=$prior

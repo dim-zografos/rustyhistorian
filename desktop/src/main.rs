@@ -69,6 +69,8 @@ fn run() -> client::Result<()> {
         _ => return Err("Usage: rustyhistorian-admin [--profile FILE | --probe [FILE]]".into()),
     };
     let options = eframe::NativeOptions {
+        #[cfg(windows)]
+        wgpu_options: windows_graphics(),
         viewport: eframe::egui::ViewportBuilder::default()
             .with_transparent(true)
             .with_decorations(false)
@@ -86,6 +88,22 @@ fn run() -> client::Result<()> {
         }),
     )
     .map_err(|e| format!("Cannot start the native console. {e}"))
+}
+
+#[cfg(windows)]
+fn windows_graphics() -> eframe::WgpuConfiguration {
+    // Let DX12 select a compatible adapter, including the system software renderer.
+    // Avoid a dependency on an SDK compiler or a DLL discovered on the user's PATH.
+    let mut setup = eframe::egui_wgpu::WgpuSetupCreateNew::without_display_handle();
+    setup.instance_descriptor.backends = wgpu::Backends::DX12;
+    let dx12 = &mut setup.instance_descriptor.backend_options.dx12;
+    dx12.shader_compiler = wgpu::Dx12Compiler::Fxc;
+    // An HWND swap chain ignores the existing window's per-pixel alpha.
+    dx12.presentation_system = wgpu::Dx12SwapchainKind::DxgiFromVisual;
+    eframe::WgpuConfiguration {
+        wgpu_setup: setup.into(),
+        ..Default::default()
+    }
 }
 
 fn application_icon() -> eframe::egui::IconData {

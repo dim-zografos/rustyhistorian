@@ -4,7 +4,7 @@ Architecture: amd64
 Section: database
 Priority: optional
 Depends: adduser, libc6 (>= 2.39), libgcc-s1, systemd, openssl, util-linux
-Recommends: libgl1, libxkbcommon0, libwayland-client0, libx11-6, fonts-dejavu-core
+Recommends: libgl1, libgl1-mesa-dri, libegl1, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libwayland-cursor0, libwayland-egl1, libx11-6, libx11-xcb1, libxi6, libxcursor1, libxrandr2, fonts-dejavu-core
 Description: Standalone industrial historian (unsigned release candidate)
  Native service and desktop administration console for industrial time series.
  Administrator provisioning is required before the service can be enabled.

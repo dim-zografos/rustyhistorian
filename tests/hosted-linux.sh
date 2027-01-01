@@ -38,7 +38,11 @@ for file in rustyhistorian rustyhistorian-admin "$unit"; do cmp "bundle/$file" "
 port=$(node tests/hosted-fixture.mjs "$lab/bin/rustyhistorian" "$lab" | tail -1)
 [[ $port =~ ^[1-9][0-9]{0,4}$ ]]
 if [[ -n $deb ]]; then
-    sudo -n dpkg --install "$deb"
+    # Resolve desktop recommendations exactly as in the graphical installation guide.
+    sudo -n apt-get -o Acquire::Retries=3 update -qq
+    sudo -n apt-get -o Acquire::Retries=3 install -y --install-recommends "./$deb"
+    dpkg-query -W -f='${Status}\n' libxkbcommon-x11-0 | grep -Fx 'install ok installed'
+    sudo -n apt-get -o Acquire::Retries=3 install -y --no-install-recommends xvfb xauth python3-xlib
     [[ $(dpkg-query -W -f='${Version}' rustyhistorian) == 1.0.0~rc.2-1 ]]
     cmp "$binary" bundle/rustyhistorian
     cmp /usr/bin/rustyhistorian-admin bundle/rustyhistorian-admin
@@ -60,6 +64,9 @@ if [[ -n $deb ]]; then
         sudo -n cat "/etc/rustyhistorian-local/integration/$file" > "$lab/integration/$file"
     done
     /usr/bin/rustyhistorian-admin --probe "$lab/access/admin.json"
+    grep -Fx 'Exec=/usr/bin/rustyhistorian-admin --profile /etc/rustyhistorian-local/access/admin.json' /usr/share/applications/rustyhistorian.desktop
+    env -u WAYLAND_DISPLAY xvfb-run -a /usr/bin/python3 -I tests/x11-window.py /usr/bin/rustyhistorian-admin --profile /etc/rustyhistorian-local/access/admin.json
+    systemctl is-active "$unit"
     node tests/installed-process.mjs "$lab" seed
     sudo -n systemctl restart "$unit"
     node tests/installed-process.mjs "$lab" restart

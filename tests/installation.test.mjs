@@ -20,6 +20,42 @@ test('Administration ships in both locked native builds, the SBOM and all verifi
   for(const signal of ['requires_recovery','low_space','backend','--version']) assert(main.includes(signal));
 });
 
+test('hosted native checks render the synthetic operator view without enabling capture in packages',()=>{
+  const native=source('.github/workflows/engineering.yml').split('  native:\n')[1].split('  backup-exchange:\n')[0];
+  assert(native.includes('--features screenshots'),'compile the QA renderer');
+  assert(native.includes('xvfb-run -a'),'isolate the Ubuntu display');
+  assert.match(native,/desktop-local\.mjs .*\.png/);
+  for(const name of ['installed','candidate']){
+    const workflow=source('.github/workflows/'+name+'.yml');
+    assert.doesNotMatch(workflow,/--features[ =].*screenshots|--all-features/);
+  }
+});
+
+test('Windows Administration can start without an OpenGL driver and Ubuntu keeps its native GL stack',()=>{
+  const manifest=source('desktop/Cargo.toml');
+  const targets=manifest.split(/^\[target\./m).slice(1);
+  const windows=targets.find(s=>s.startsWith("'cfg(windows)'")) ?? '';
+  const linux=targets.find(s=>s.startsWith("'cfg(not(windows))'")) ?? '';
+  assert.match(windows,/^wgpu = .*"dx12"/m);
+  assert.match(windows,/^eframe = .*"wgpu_no_default_features"/m);
+  assert.doesNotMatch(windows,/"glow"|"gles"|"vulkan"/);
+  assert.match(linux,/^eframe = .*"glow".*"wayland".*"x11"/m);
+});
+
+test('Ubuntu desktop dependencies reach both the build fixture and the installed X11 client',()=>{
+  const control=source('installers/linux/control');
+  const graphical=control.match(/^Recommends: (.+)$/m)[1].split(', ');
+  for(const name of ['libgl1','libxkbcommon0','libxkbcommon-x11-0','libx11-6','libxi6','libxcursor1','libxrandr2']){
+    assert(graphical.includes(name),name);
+  }
+  const workflow=source('.github/workflows/engineering.yml');
+  assert(workflow.includes('libxkbcommon-x11-0'));
+  const test=source('tests/hosted-linux.sh');
+  assert.match(test,/apt-get .*--install-recommends .*"\.\/\$deb"/);
+  assert(test.includes('xvfb-run -a'));
+  assert(test.includes('dpkg --install "$deb"'),'retain in-place reinstall check');
+});
+
 test('Windows setup uses the installer registry for maintenance paths and checks prerequisites',()=>{
   const text=source('installers/windows/setup-tables.ps1');
   for(const field of ['AppSearch','RegLocator','vcruntime140.dll','InstallLocation']) assert(text.includes(field),field);

@@ -37,6 +37,16 @@ At [dbe60df](https://github.com/dim-zografos/rustyhistorian/commit/dbe60dffbad13
 
 The [diagnostic comparison](../../.github/workflows/wizard-review.yml) takes a successful Windows assembly from a specified owner-run rehearsal on an ancestor of protected main. It checks matching application sources and compares the existing MSI with a rebuilt installer in separate hosted VMs. It publishes nothing and cannot qualify release packages. Run the full installer and tagged checks on the final revision.
 
+## Windows launch diagnosis
+
+On 1 January 2027 the [original installer](https://github.com/dim-zografos/rustyhistorian/actions/runs/53203385239/job/164755438374) stalled again after the installation summary with MSI error 2863. The [rebuilt installer](https://github.com/dim-zografos/rustyhistorian/actions/runs/53203385239/job/164755438730) used the same application payload with the focus cycle repaired. It reached Finish in about five seconds from Install. The log recorded the launch action, the interactive session was available and the installed profile authenticated to the native writer. No Administration process survived. A direct launch reported that the OpenGL renderer required OpenGL 2.0 or later.
+
+Both jobs failed. The Windows renderer change in [ADR 0040](../adr/0040-local-administration.md#technology) requires a fresh installation run. Keep the wizard check independent from the headless profile probe and the engineering build's synthetic window capture.
+
+## Ubuntu desktop dependency
+
+The [first Ubuntu rendering check](https://github.com/dim-zografos/rustyhistorian/actions/runs/53204428141/job/164758731115) passed the desktop unit tests and credential probe but could not load libxkbcommon-x11 during X11 startup. The DEB now recommends the X11 keyboard library and the platform display libraries. The test uses APT to resolve recommendations before checking the installed client in an isolated Xvfb session. The standalone service remains usable on a headless installation.
+
 ## Boundaries
 
 These ephemeral hosts had development tools installed and ran with administrative test privileges. The native Administration probe authenticated with the generated profile and checked writer readiness. The first run used silent installation. Interactive rendering, alternate-credential UAC, startup on a development-tool-free system, real reboot, Windows 11 and physical faults remain unverified. Automatic startup configuration and service restart measure different behaviors from boot. Test the final package with the [installed protocol](../../tests/installed-candidate.md) and preserve the original store during recovery drills.

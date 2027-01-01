@@ -16,7 +16,11 @@ Changing profiles waits for the current action to finish and drops client handle
 
 ## Technology
 
-Use the [native eframe backend](https://github.com/emilk/egui/blob/main/crates/eframe/README.md) with [egui](https://github.com/emilk/egui), OpenGL, system fonts and Linux X11 and Wayland support. This supports a shared Rust UI and a separate, headless service build. A browser shell would require a web engine. An OS-specific toolkit would split the UI. Reuse Hyper, Tokio and Rustls from the service stack. A separate Cargo workspace and lockfile keep GUI dependencies out of the service and its SBOM. The window requests per-pixel alpha. Its dark surface also works when the window manager ignores transparency. The screenshot-only build flag reads the application's own rendered surface for synthetic verification. It requires a fresh output path and is excluded from distribution.
+Use [eframe](https://github.com/emilk/egui/blob/main/crates/eframe/README.md), [egui](https://github.com/emilk/egui) and system fonts for the shared native UI. Reuse Hyper, Tokio and Rustls from the service stack. Separate workspaces keep graphics dependencies out of the service executable. The distribution inventory covers both binaries.
+
+1 January 2027 · The [installed Windows test](../release/installed-rc2.md#windows-launch-diagnosis) exposed an OpenGL version requirement on a server with a functioning desktop and a healthy historian. Keep OpenGL on Linux with X11 and Wayland. On Windows select eframe's wgpu backend with only Direct3D 12, the system FXC shader compiler and a DirectComposition visual for per-pixel alpha. Allow system adapter selection including software rendering. This increases the Windows graphics dependency graph but avoids installing another driver or bundling a graphics runtime. Test on hardware and hosted displays separately. A capture validates the application surface, while compositor transparency still requires visual inspection.
+
+Engineering builds can render a synthetic operator window and save its pixels to a fresh path. Exclude capture support from distributed builds. The installed wizard must independently launch the actual packaged client, close it normally and confirm that the service continues to accept measurements.
 
 ## Release gate
 
