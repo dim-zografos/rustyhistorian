@@ -47,6 +47,12 @@ Both jobs failed. The Windows renderer change in [ADR 0040](../adr/0040-local-ad
 
 The [first Ubuntu rendering check](https://github.com/dim-zografos/rustyhistorian/actions/runs/53204428141/job/164758731115) passed the desktop unit tests and credential probe but could not load libxkbcommon-x11 during X11 startup. The DEB now recommends the X11 keyboard library and the platform display libraries. The test uses APT to resolve recommendations before checking the installed client in an isolated Xvfb session. The standalone service remains usable on a headless installation.
 
+## Installed graphics rehearsal
+
+[Revision 258acdc](https://github.com/dim-zografos/rustyhistorian/commit/258acdc8abfadee540420db70447b105d9bc417d) passed [engineering and both backup exchanges](https://github.com/dim-zografos/rustyhistorian/actions/runs/53207897158). All three service tests reconciled 320 retained observations after restart and restore with zero busy retries. The short synthetic workload above submitted 100.2 values/s on [Server 2022](https://github.com/dim-zografos/rustyhistorian/actions/runs/53207923122/job/164778225937), 101.6 on [Server 2025](https://github.com/dim-zografos/rustyhistorian/actions/runs/53207923122/job/164778226001) and 101.8 on [Ubuntu 24.04](https://github.com/dim-zografos/rustyhistorian/actions/runs/53207923122/job/164778225914). The DEB supplied the recommended libraries through APT and the installed X11 window rendered and closed normally under Xvfb.
+
+The [interactive Windows run](https://github.com/dim-zografos/rustyhistorian/actions/runs/53207923122/job/164778225963) recorded LaunchAdmin, authenticated the operator and successfully opened a responsive Direct3D window by direct launch. No process remained after the original Finish action. The overall run failed. A record of the asynchronous launch alone cannot explain why the process was missing. Do not distribute that installer.
+
 ## Boundaries
 
 These ephemeral hosts had development tools installed and ran with administrative test privileges. The native Administration probe authenticated with the generated profile and checked writer readiness. The first run used silent installation. Interactive rendering, alternate-credential UAC, startup on a development-tool-free system, real reboot, Windows 11 and physical faults remain unverified. Automatic startup configuration and service restart measure different behaviors from boot. Test the final package with the [installed protocol](../../tests/installed-candidate.md) and preserve the original store during recovery drills.

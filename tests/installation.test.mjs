@@ -75,6 +75,19 @@ test('the installed UI rehearsal is owner-only and uses a same-run package on a 
     'Windows Server 2022','Start-Process','CloseMainWindow','--probe','LaunchAdmin','Report-WindowFailure','-RedirectStandardError']) assert(script.includes(field),field);
 });
 
+test('Finish runs a checked, user-scoped launcher without passing MSI paths to a shell',()=>{
+  const tables=source('installers/windows/setup-tables.ps1');
+  assert(tables.includes("'LaunchAdmin',2,'Setup','launch'"),'synchronous embedded action');
+  const setup=source('installers/windows/Lifecycle.cs');
+  const launch=setup.split('static int LaunchAdmin()')[1]?.split('static void Execute(')[0];
+  assert(launch);
+  for (const guard of ['IsSystem','User.Value','OpenSubKey','InstallLocation','CheckDeployment','UseShellExecute = false','--profile','WaitForInputIdle']){
+    assert(launch.includes(guard),guard);
+  }
+  assert.doesNotMatch(launch,/CreateSubKey|SetValue|RunAs|CreateNoWindow = true/i);
+  assert(source('tests/hosted-wizard.ps1').includes('GetOwnerSid'));
+});
+
 test('every page uses a complete focus loop and Progress starts on its only interactive control',()=>{
   const text=source('installers/windows/wizard.ps1');
   assert(text.includes("Progress{'Cancel'}"));

@@ -23,6 +23,15 @@ $children=[System.Windows.Automation.TreeScope]::Children
 $descendants=[System.Windows.Automation.TreeScope]::Descendants
 $title='RustyHistorian 1.0.0-rc.2 Setup'
 $match=[System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty,$title)
+function Write-LaunchResult {
+    if(Test-Path -LiteralPath $log){
+        foreach($line in Get-Content -LiteralPath $log){
+            if($line -match '(?:Action (?:start|ended) [\d:]+: LaunchAdmin\.(?: Return value \d+)?|CustomAction LaunchAdmin returned actual error code \d+|(?:Error|Note: 1:) 17\d\d)'){
+                Write-Output $Matches[0]
+            }
+        }
+    }
+}
 function Wait-SetupPage([string]$Heading,[string]$Button){
     $end=[DateTime]::UtcNow.AddSeconds(150)
     do{
@@ -120,7 +129,9 @@ try {
     }
     Wait-SetupPage 'Ready to install' Install
     Wait-SetupPage 'Setup complete' Finish
-    if(!$installer.WaitForExit(30000) -or $installer.ExitCode){throw 'Wizard did not finish normally'}
+    $finished=$installer.WaitForExit(35000)
+    Write-LaunchResult
+    if(!$finished -or $installer.ExitCode){throw 'Wizard did not finish normally'}
     $desktop=Join-Path $base 'rustyhistorian-admin.exe'
     $deadline=[DateTime]::UtcNow.AddSeconds(40)
     do {
@@ -136,6 +147,14 @@ try {
         Report-WindowFailure
         throw 'No responsive native window from Finish'
     }
+    $proc=Get-CimInstance Win32_Process -Filter "ProcessId=$($app.Id)"
+    $owner=Invoke-CimMethod -InputObject $proc -MethodName GetOwnerSid
+    if($owner.ReturnValue -ne 0 -or $owner.Sid -ne [Security.Principal.WindowsIdentity]::GetCurrent().User.Value -or
+        $proc.SessionId -ne (Get-Process -Id $PID).SessionId -or
+        !$proc.CommandLine.EndsWith('--profile "'+$profile+'"',[StringComparison]::OrdinalIgnoreCase)){
+        throw 'Expected the interactive operator, session and managed profile'
+    }
+    Write-Output 'Verified interactive operator, session and managed profile'
     # Keep a process handle so Windows PowerShell can read the exit code after close.
     $null=$app.Handle
     if(!$app.CloseMainWindow() -or !$app.WaitForExit(20000) -or $app.ExitCode -ne 0){throw 'Desktop did not close normally'}

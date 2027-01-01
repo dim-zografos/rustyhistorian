@@ -18,6 +18,12 @@ Author Windows Installer tables directly and use the system .NET Framework for a
 
 The installer owns its payload and service registration. Its operational state survives removal. Reuse an existing installation only through registered paths. An unrelated service or an unmanaged data directory blocks automatic adoption. On failure retain diagnostic information and state for recovery. A rollback must stop new registrations or restore the original managed service without erasing keys or measurements. The RC1 payload upgrade and rollback are separate from restoring an RC1 database. Never reopen RC2 history in RC1.
 
+### Launch from Finish
+
+The [Windows rehearsal](../release/installed-rc2.md#installed-graphics-rehearsal) showed that a logged asynchronous action could leave no usable window. Use an immediate [embedded executable action](https://learn.microsoft.com/en-us/windows/win32/msi/custom-action-type-2) from the full UI only. Its single literal argument selects a separate read-only launch path. Check the interactive user against the provisioned SID, resolve the registered Program Files directory and verify both installed hashes before starting Administration with the fixed access profile. Wait for startup only. Never request elevation, impersonate another operator, accept an arbitrary command or start a desktop from the service. Silent setup never invokes this path.
+
+The hosted test checks the actual process, owner, session and profile, closes the window normally and submits measurements afterwards. A direct launch can collect diagnostics but cannot satisfy this check.
+
 ## Ubuntu
 
 A dedicated non-login identity owns state. Configuration stays under root control. The desktop user receives only the client profile. The setup command operates on fixed paths, checks the local login and refuses populated state. Limit systemd writes to service state and the designated backup directory. Revalidate an enabled node on package update. Package removal retains credentials and data.
