@@ -27,8 +27,17 @@ pub struct Outbox {
     last: u64,
     used: u64,
     limit: u64,
-    _owner: File,
+    owner: File,
 }
+
+impl Drop for Outbox {
+    fn drop(&mut self) {
+        // Closing one descriptor may leave the lock held by a forked child until exec.
+        // No caller can enqueue or forward through this owner once Drop starts.
+        let _ = self.owner.unlock();
+    }
+}
+
 impl Outbox {
     pub fn create(directory: &Path, limit: u64) -> Result<Self, Error> {
         let root = absolute(directory)?;
@@ -71,7 +80,7 @@ impl Outbox {
             last: 0,
             used: 0,
             limit,
-            _owner: owner,
+            owner,
         };
         for entry in fs::read_dir(&queue.root)? {
             let entry = entry?;
@@ -243,4 +252,21 @@ impl Outbox {
         sync_directory(&self.root)?;
         Ok(true)
     }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+#[test]
+fn sender_releases_ownership_even_with_a_duplicate_descriptor() {
+    let lab = tempfile::tempdir().unwrap();
+    let root = lab.path().join("collector");
+    let sender = Outbox::create(&root, 8192).unwrap();
+    // Model a descriptor inherited between fork and exec by an unrelated child.
+    let inherited = sender.owner.try_clone().unwrap();
+    assert!(matches!(Outbox::open(&root, 8192), Err(Error::Locked)));
+    drop(sender);
+    let next = Outbox::open(&root, 8192).unwrap();
+    drop(inherited);
+    assert!(matches!(Outbox::open(&root, 8192), Err(Error::Locked)));
+    drop(next);
+    Outbox::open(&root, 8192).unwrap();
 }

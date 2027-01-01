@@ -1,6 +1,6 @@
 # Local candidate status
 
-2 January 2027. [PR 10](https://github.com/dim-zografos/rustyhistorian/pull/10) merged after [six required checks](https://github.com/dim-zografos/rustyhistorian/actions/runs/53205817303). RC2 packaging work is undergoing installed validation. The server, native desktop workspace, API schema and local package gates are aligned to 1.0.0-rc.2. See [the release draft](release/rc2.md). Preserve the [RC1 qualification record](release/qualification.md) separately.
+2 January 2027. [PR 11](https://github.com/dim-zografos/rustyhistorian/pull/11) merged after [six required checks](https://github.com/dim-zografos/rustyhistorian/actions/runs/53211517413). RC2 packaging work is undergoing installed validation. The server, native desktop workspace, API schema and local package gates are aligned to 1.0.0-rc.2. See [the release draft](release/rc2.md). Preserve the [RC1 qualification record](release/qualification.md) separately.
 
 ## Local administration
 
@@ -42,6 +42,6 @@ The [installed rehearsal](release/installed-rc2.md) passed on Windows Server 202
 
 ## Release blockers
 
-The [installed graphics rehearsal](release/installed-rc2.md#installed-graphics-rehearsal) passed service lifecycle tests on all three hosted systems. The installed Direct3D 12 client opened directly on Server 2022 but the wizard failed to open it from Finish. Verify the [checked launcher](adr/0043-local-setup.md#launch-from-finish) and repeat package qualification before promotion. Preserve the separate clean-host, UAC and reboot checks.
+The [checked launcher and three hosted service lifecycles](release/installed-rc2.md#checked-launcher-and-service-verification) passed at `858d8cb`. Linux exposed a separate collector ownership race. A [regression test](https://github.com/dim-zografos/rustyhistorian/actions/runs/53215408350/job/164793574780) held a duplicate descriptor across owner drop and reproduced an unexpected lock on immediate reopen. Explicit unlock at owner teardown preserves single-writer exclusion, original delivery and queue recovery. Check the tagged packages separately. A clean Windows installation without development tools, alternate-credential UAC and a real reboot remain open.
 
 The [capacity](adr/0038-capacity-retention.md) and [query windows](adr/0039-windowed-history.md) changes are in local testing. See [local large-file measurements](release/daily-validation.md). The Windows foreground unfiltered 30- and 60-minute runs passed on the same local build. Native platform qualification of calendar hard links and the [production checklist](release/checklist.md) remain open. No implicit migration or production qualification.

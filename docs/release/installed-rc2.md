@@ -53,6 +53,20 @@ The [first Ubuntu rendering check](https://github.com/dim-zografos/rustyhistoria
 
 The [interactive Windows run](https://github.com/dim-zografos/rustyhistorian/actions/runs/53207923122/job/164778225963) recorded LaunchAdmin, authenticated the operator and successfully opened a responsive Direct3D window by direct launch. No process remained after the original Finish action. The overall run failed. A record of the asynchronous launch alone cannot explain why the process was missing. Do not distribute that installer.
 
+## Checked launcher and service verification
+
+The [paired test](https://github.com/dim-zografos/rustyhistorian/actions/runs/53213463508) used the same application payload on two machines. The [previous action](https://github.com/dim-zografos/rustyhistorian/actions/runs/53213463508/job/164787436852) logged 1631 and no surviving desktop process. The [checked launcher](https://github.com/dim-zografos/rustyhistorian/actions/runs/53213463508/job/164787437057) opened the interactive user's window, verified the managed profile and closed normally. The comparison as a whole failed on the original installer.
+
+A [fresh build and installation](https://github.com/dim-zografos/rustyhistorian/actions/runs/53213653876) at `858d8cb` passed both assemblies, the [Windows wizard](https://github.com/dim-zografos/rustyhistorian/actions/runs/53213653876/job/164794799495) and all three service lifecycles. The wizard test verified the interactive account, session and profile, closed the window and then exercised ingestion. All three service tests reconciled 320 retained observations after restart and restore without busy retries.
+
+| Platform | Submitted values/s | Extra coverage |
+| --- | ---: | --- |
+| [Windows Server 2022](https://github.com/dim-zografos/rustyhistorian/actions/runs/53213653876/job/164794799482) | 100.7 | Default MSI installation and SCM |
+| [Windows Server 2025](https://github.com/dim-zografos/rustyhistorian/actions/runs/53213653876/job/164794799483) | 101.4 | Custom paths, failed upgrade recovery and RC1 payload upgrade |
+| [Ubuntu 24.04](https://github.com/dim-zografos/rustyhistorian/actions/runs/53213653876/job/164794799696) | 101.8 | APT dependencies, systemd and an installed X11 window under Xvfb |
+
+Keep the successful installation record separate from the [failed Linux collector test](https://github.com/dim-zografos/rustyhistorian/actions/runs/53213443097/job/164787362918) on the same revision. Repeat installed verification with the exact tagged assets.
+
 ## Boundaries
 
-These ephemeral hosts had development tools installed and ran with administrative test privileges. The native Administration probe authenticated with the generated profile and checked writer readiness. The first run used silent installation. Interactive rendering, alternate-credential UAC, startup on a development-tool-free system, real reboot, Windows 11 and physical faults remain unverified. Automatic startup configuration and service restart measure different behaviors from boot. Test the final package with the [installed protocol](../../tests/installed-candidate.md) and preserve the original store during recovery drills.
+These ephemeral hosts had development tools installed and ran with administrative test privileges. The native Administration probe authenticated with the generated profile and checked writer readiness. The first run used silent installation. Physical desktop interaction, alternate-credential UAC, startup on a development-tool-free system, real reboot, Windows 11 and physical faults remain unverified. Automatic startup configuration and service restart measure different behaviors from boot. Test the final package with the [installed protocol](../../tests/installed-candidate.md) and preserve the original store during recovery drills.
