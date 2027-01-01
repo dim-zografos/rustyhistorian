@@ -22,7 +22,6 @@ screenshots = ["dep:image"]
 
 [dependencies]
 image = { version = "=0.25.10", default-features = false, features = ["png"], optional = true }
-eframe = { version = "=0.38.1", default-features = false, features = ["glow", "system_fonts", "wayland", "x11"] }
 http-body-util = "=0.1.5"
 hyper = { version = "=1.13.1", default-features = false, features = ["client", "http1"] }
 hyper-util = { version = "=0.1.22", default-features = false, features = ["tokio"] }
@@ -31,3 +30,10 @@ serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = { version = "=1.0.157", features = ["float_roundtrip"] }
 tokio = { version = "=1.55.0", features = ["rt", "net", "time"] }
 tokio-rustls = { version = "=0.26.6", default-features = false, features = ["aws_lc_rs"] }
+
+[target.'cfg(windows)'.dependencies]
+eframe = { version = "=0.38.1", default-features = false, features = ["wgpu_no_default_features", "system_fonts"] }
+wgpu = { version = "=30.0.2", default-features = false, features = ["std", "dx12", "wgsl"] }
+
+[target.'cfg(not(windows))'.dependencies]
+eframe = { version = "=0.38.1", default-features = false, features = ["glow", "system_fonts", "wayland", "x11"] }

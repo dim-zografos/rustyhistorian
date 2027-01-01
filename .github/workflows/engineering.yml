@@ -144,8 +144,16 @@ jobs:
         with:
           node-version: '26.15.1'
           package-manager-cache: false
-      - name: Test native client against a disposable loopback historian
-        run: node tests/desktop-local.mjs target/${{ matrix.target }}/debug/rustyhistorian${{ matrix.extension }} desktop/target/${{ matrix.target }}/debug/rustyhistorian-admin${{ matrix.extension }}
+      - name: Verify the local profile and render a synthetic operator window
+        shell: bash
+        run: |
+          cargo build --locked --manifest-path desktop/Cargo.toml --target ${{ matrix.target }} --features screenshots
+          display=()
+          if [[ $RUNNER_OS == Linux ]]; then
+            unset WAYLAND_DISPLAY
+            display=(xvfb-run -a)
+          fi
+          "${display[@]}" node tests/desktop-local.mjs target/${{ matrix.target }}/debug/rustyhistorian${{ matrix.extension }} desktop/target/${{ matrix.target }}/debug/rustyhistorian-admin${{ matrix.extension }} openssl operator.png
 
       - name: Exercise Linux recovery fixtures without mounting or filling a filesystem
         if: runner.os == 'Linux'

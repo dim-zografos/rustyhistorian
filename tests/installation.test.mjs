@@ -20,6 +20,28 @@ test('Administration ships in both locked native builds, the SBOM and all verifi
   for(const signal of ['requires_recovery','low_space','backend','--version']) assert(main.includes(signal));
 });
 
+test('hosted native checks render the synthetic operator view without enabling capture in packages',()=>{
+  const native=source('.github/workflows/engineering.yml').split('  native:\n')[1].split('  backup-exchange:\n')[0];
+  assert(native.includes('--features screenshots'),'compile the QA renderer');
+  assert(native.includes('xvfb-run -a'),'isolate the Ubuntu display');
+  assert.match(native,/desktop-local\.mjs .*\.png/);
+  for(const name of ['installed','candidate']){
+    const workflow=source('.github/workflows/'+name+'.yml');
+    assert.doesNotMatch(workflow,/--features[ =].*screenshots|--all-features/);
+  }
+});
+
+test('Windows Administration can start without an OpenGL driver and Ubuntu keeps its native GL stack',()=>{
+  const manifest=source('desktop/Cargo.toml');
+  const targets=manifest.split(/^\[target\./m).slice(1);
+  const windows=targets.find(s=>s.startsWith("'cfg(windows)'")) ?? '';
+  const linux=targets.find(s=>s.startsWith("'cfg(not(windows))'")) ?? '';
+  assert.match(windows,/^wgpu = .*"dx12"/m);
+  assert.match(windows,/^eframe = .*"wgpu_no_default_features"/m);
+  assert.doesNotMatch(windows,/"glow"|"gles"|"vulkan"/);
+  assert.match(linux,/^eframe = .*"glow".*"wayland".*"x11"/m);
+});
+
 test('Windows setup uses the installer registry for maintenance paths and checks prerequisites',()=>{
   const text=source('installers/windows/setup-tables.ps1');
   for(const field of ['AppSearch','RegLocator','vcruntime140.dll','InstallLocation']) assert(text.includes(field),field);

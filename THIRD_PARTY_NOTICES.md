@@ -20,7 +20,9 @@ Native service lifecycle uses `windows-service` 0.8.1 on Windows and `sd-notify`
 
 Generate and review the dependency graph and SBOM for each release target. Include the applicable license and notice texts, copyright notices and native bundled libraries in the release artifact as required. Keep the development-only dependency probe and tools identifiable in a separate inventory. See the [commercial dependency policy](docs/dependency-policy.md).
 
-## Desktop development build
+## Desktop application
+
+The Windows client uses wgpu 30.0.2 (MIT OR Apache-2.0) with the operating system's Direct3D 12, DirectComposition and FXC components. The Ubuntu client uses the system OpenGL stack. No graphics drivers or shader compiler binaries are distributed.
 
 The [desktop lockfile](desktop/Cargo.lock) is independent of the service graph. The client uses egui and eframe 0.38.1 (MIT OR Apache-2.0), native platform graphics and system fonts. The QA-only screenshot encoder uses image 0.25.10. The native bundles include both locked Cargo graphs in the CycloneDX inventory and third-party texts. Where a desktop crate omits a separate license text, the inventory selects Apache-2.0 only for explicitly reviewed versions permitting that option. The Boost Software License for clipboard-win is reproduced from the matching license supplied with error-code 3.4.1. The installer uses Windows system APIs and the installed .NET Framework.
 

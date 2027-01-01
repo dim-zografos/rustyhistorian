@@ -8,7 +8,7 @@ Local desktop client for a running RustyHistorian service. The same Rust sources
 
 ## Build and start
 
-Use the repository's [native toolchain](../docs/release/developer.md) and a graphical session with system fonts and OpenGL support. From the repository root run
+Use the repository's [native toolchain](../docs/release/developer.md) and a graphical session with system fonts. Windows uses Direct3D 12 with DirectComposition. Ubuntu uses OpenGL on X11 or Wayland. From the repository root run
 
 ```sh
 cargo build --manifest-path desktop/Cargo.toml --locked
