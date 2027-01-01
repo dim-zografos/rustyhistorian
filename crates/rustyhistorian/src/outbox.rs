@@ -244,3 +244,20 @@ impl Outbox {
         Ok(true)
     }
 }
+
+#[cfg(all(test, target_os = "linux"))]
+#[test]
+fn sender_releases_ownership_even_with_a_duplicate_descriptor() {
+    let lab = tempfile::tempdir().unwrap();
+    let root = lab.path().join("collector");
+    let sender = Outbox::create(&root, 8192).unwrap();
+    // Model a descriptor inherited between fork and exec by an unrelated child.
+    let inherited = sender._owner.try_clone().unwrap();
+    assert!(matches!(Outbox::open(&root, 8192), Err(Error::Locked)));
+    drop(sender);
+    let next = Outbox::open(&root, 8192).unwrap();
+    drop(inherited);
+    assert!(matches!(Outbox::open(&root, 8192), Err(Error::Locked)));
+    drop(next);
+    Outbox::open(&root, 8192).unwrap();
+}
