@@ -33,17 +33,17 @@ The ZIP is for manual deployments. Extract to a protected directory and use the 
 
 ## Ubuntu
 
-On a fresh Ubuntu 24.04 x86-64 host with systemd, install the DEB and choose the intended local login. Run these commands from that user's graphical session.
+On a fresh Ubuntu 24.04 x86-64 host with systemd, install the DEB with its recommended desktop libraries and choose the intended local login. Run these commands from that user's graphical session. For disconnected installations, stage the DEB and its Ubuntu dependencies in a trusted local package source first.
 
 ```sh
-sudo apt install ./rustyhistorian_1.0.0-rc.2_amd64.deb
+sudo apt install --install-recommends ./rustyhistorian_1.0.0-rc.2_amd64.deb
 sudo rustyhistorian-setup "$(id -un)"
 systemctl status rustyhistorian
 ```
 
 Open RustyHistorian Administration in the application menu. On headless systems use the HTTPS interface. The setup command requires fresh directories, provisions certificates and enables the unit. It checks the authenticated profile as the selected user. The service uses private state in /var/lib/rustyhistorian, configuration in /etc/rustyhistorian and backups in /var/backups/rustyhistorian. Access and integration credentials live under /etc/rustyhistorian-local. Inspect `journalctl -u rustyhistorian` before retrying a failed start. Never rerun initialization on a populated node.
 
-The portable tarball supports foreground use with a dedicated non-root account. Provide the configuration and access controls manually. Use the DEB for the native unit, desktop launcher and first-run helper.
+The portable tarball supports foreground use with a dedicated non-root account. Provide the configuration and access controls manually. Use the DEB for the native unit, desktop launcher and first-run helper. For a graphical client, provide the libraries listed by `dpkg-deb -f rustyhistorian_1.0.0-rc.2_amd64.deb Recommends`. X11 requires libxkbcommon-x11-0 in addition to libxkbcommon0. A headless profile probe does not load these libraries.
 
 ## First measurement
 

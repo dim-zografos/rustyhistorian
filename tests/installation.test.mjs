@@ -42,6 +42,20 @@ test('Windows Administration can start without an OpenGL driver and Ubuntu keeps
   assert.match(linux,/^eframe = .*"glow".*"wayland".*"x11"/m);
 });
 
+test('Ubuntu desktop dependencies reach both the build fixture and the installed X11 client',()=>{
+  const control=source('installers/linux/control');
+  const graphical=control.match(/^Recommends: (.+)$/m)[1].split(', ');
+  for(const name of ['libgl1','libxkbcommon0','libxkbcommon-x11-0','libx11-6','libxi6','libxcursor1','libxrandr2']){
+    assert(graphical.includes(name),name);
+  }
+  const workflow=source('.github/workflows/engineering.yml');
+  assert(workflow.includes('libxkbcommon-x11-0'));
+  const test=source('tests/hosted-linux.sh');
+  assert.match(test,/apt-get .*--install-recommends .*"\.\/\$deb"/);
+  assert(test.includes('xvfb-run -a'));
+  assert(test.includes('dpkg --install "$deb"'),'retain in-place reinstall check');
+});
+
 test('Windows setup uses the installer registry for maintenance paths and checks prerequisites',()=>{
   const text=source('installers/windows/setup-tables.ps1');
   for(const field of ['AppSearch','RegLocator','vcruntime140.dll','InstallLocation']) assert(text.includes(field),field);

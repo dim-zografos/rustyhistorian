@@ -4,6 +4,8 @@
 
 On a manual owner dispatch of the [candidate workflow](../.github/workflows/candidate.yml), three new hosted VMs verify the same-run bundle before installation. Windows Server 2022 and 2025 use the same MSI. Ubuntu 24.04 installs the DEB with dpkg, verifies the package version, executable and systemd unit against the portable payload, and removes it with dpkg after restore. Both scripts check that state and backups survive removal. Missing tag protection, a different actor or an unexpected host stops the test. The backup exchange runs separately.
 
+Ubuntu uses APT for the first installation with recommended graphical dependencies and dpkg for reinstallation. A test-only Xvfb display and Python Xlib client check the installed launch command, process identity, title, nonblank frame and normal window close. The service must stay active and accept the process fixture afterwards. This does not cover Wayland, a physical display or login after reboot.
+
 ## Hosted service rehearsal
 
 The owner can dispatch the [hosted workflow](../.github/workflows/installed.yml) on protected main. A public pull request cannot select this environment. Only ephemeral GitHub-hosted machines run privileged steps. No lab keys, service databases or backups are uploaded.

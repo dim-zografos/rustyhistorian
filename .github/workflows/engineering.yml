@@ -115,6 +115,12 @@ jobs:
       - name: Load the pinned toolchain
         run: rustc --version --verbose
 
+      - name: Prepare the disposable X11 display
+        if: runner.os == 'Linux'
+        run: |
+          sudo -n apt-get -o Acquire::Retries=3 update -qq
+          sudo -n apt-get -o Acquire::Retries=3 install -y --no-install-recommends libxkbcommon-x11-0 xvfb xauth python3-xlib
+
       - name: Build and execute the dependency probe
         run: cargo test --locked --target ${{ matrix.target }} --manifest-path tools/compatibility/Cargo.toml
 
@@ -152,6 +158,7 @@ jobs:
           if [[ $RUNNER_OS == Linux ]]; then
             unset WAYLAND_DISPLAY
             display=(xvfb-run -a)
+            xvfb-run -a /usr/bin/python3 -I tests/x11-window.py desktop/target/${{ matrix.target }}/debug/rustyhistorian-admin
           fi
           "${display[@]}" node tests/desktop-local.mjs target/${{ matrix.target }}/debug/rustyhistorian${{ matrix.extension }} desktop/target/${{ matrix.target }}/debug/rustyhistorian-admin${{ matrix.extension }} openssl operator.png
 
