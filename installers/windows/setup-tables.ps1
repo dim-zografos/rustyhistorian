@@ -85,5 +85,7 @@ foreach($row in @(
     Add-InstallerRow CustomAction 'Action,Type,Source,Target' "'RH$action',$type,'Setup','$argsText'"
     Add-Sequence InstallExecuteSequence "RH$action" $order $when
 }
-Add-InstallerRow CustomAction 'Action,Type,Source,Target' "'LaunchAdmin',210,'f$adminIndex','$profileArg'"
+# The full-UI Finish event runs this immediate action in the interactive account.
+# Wait for the checked launcher, never for the lifetime of the desktop window.
+Add-InstallerRow CustomAction 'Action,Type,Source,Target' "'LaunchAdmin',2,'Setup','launch'"
 . "$PSScriptRoot/wizard.ps1"
