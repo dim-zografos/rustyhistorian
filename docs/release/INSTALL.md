@@ -1,6 +1,6 @@
 # RustyHistorian 1.0.0-rc.2 • install and operate
 
-Unsigned engineering candidate by Dimitrios Zografos. First-party license Apache-2.0. Use isolated x86-64 hosts. Windows 11, Windows Server 2022 and 2025, and Ubuntu 24.04 LTS are targets. Installed service, physical durability, security and final executable qualification remain open. Keep recovery copies. Never connect this candidate to a live plant.
+Unsigned engineering candidate by Dimitrios Zografos. First-party license Apache-2.0. Use isolated x86-64 hosts. Windows 11, Windows Server 2022 and 2025, and Ubuntu 24.04 LTS are targets. Hosted service tests passed on Windows Server 2022 and 2025 and Ubuntu 24.04. A clean Windows 11 installation, alternate-user elevation, actual reboot and production qualification remain open. Keep recovery copies. Never connect this candidate to a live plant.
 
 ## Before installation
 

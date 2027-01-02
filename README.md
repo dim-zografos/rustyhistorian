@@ -19,7 +19,7 @@ RustyHistorian stores the history of industrial signals on a single Windows or L
 
 The service runs independently of the administration console. A collector or application can write and query data over HTTPS without a cloud account or a SCADA installation.
 
-> **Available now** · [1.0.0-rc.1](https://github.com/dim-zografos/rustyhistorian/releases/tag/v1.0.0-rc.1) is an unsigned pre-release for isolated evaluation with synthetic data. The native desktop app shown below is an **unreleased RC2 preview**. RC1 includes the embedded console. [Qualification status](docs/release/qualification.md)
+> **[RC2 tagged source](https://github.com/dim-zografos/rustyhistorian/tree/v1.0.0-rc.2)** · The native desktop app and managed installers passed [hosted installation checks](docs/release/installed-rc2.md#tagged-packages). Public downloads still provide [RC1](https://github.com/dim-zografos/rustyhistorian/releases/tag/v1.0.0-rc.1) with its embedded console. Use isolated systems and synthetic data.
 
 [![RustyHistorian desktop preview showing boiler, cooling, feed and reactor tags with types, units and sources](docs/images/desktop-tags.png)](docs/desktop-preview.md)
 
@@ -37,6 +37,10 @@ A **tag** identifies one signal over time. For a pump discharge pressure tag, a 
 Tags support signed and unsigned 64-bit integers, floating-point values, booleans and text. Renaming a tag preserves its numeric identity and retained history. [Data model and quality](docs/operations.md#tags-and-data-quality)
 
 ## Quick start
+
+For the RC2 installer, follow [Windows setup](docs/release/INSTALL.md#windows) or [Ubuntu setup](docs/release/INSTALL.md#ubuntu). Then [create a tag, authorize a collector and check the first measurement](docs/release/INSTALL.md#first-measurement). The service continues recording when you close Administration.
+
+### Run the disposable source example
 
 From a source checkout, install the [native build prerequisites](docs/release/developer.md) for your platform. Use the pinned Rust toolchain, Node.js 26.15.1 and an OpenSSL executable with TLS 1.3 on your PATH. Run these commands in the repository root.
 
@@ -56,7 +60,7 @@ The original readings remain available after the correction. The reader can insp
 
 </details>
 
-## Desktop administration preview
+## Desktop administration
 
 The native application connects to a local service over mutual TLS using a per-user profile. It opens without a browser. Each action uses the certificate for its role. Closing the window leaves the historian recording.
 
@@ -95,19 +99,15 @@ flowchart TD
 
 ## Installation and downloads
 
-Download the [v1.0.0-rc.1 packages, checksums and SBOMs](https://github.com/dim-zografos/rustyhistorian/releases/tag/v1.0.0-rc.1) from GitHub Releases. Follow the [verification instructions](docs/release/draft.md#download-inventory) before installation. Windows binaries have no Authenticode signature.
+The [RC2 tag](https://github.com/dim-zografos/rustyhistorian/tree/v1.0.0-rc.2) has passed hosted tests. Final checks on a Windows machine without development tools remain open. For the [earlier RC1 downloads](https://github.com/dim-zografos/rustyhistorian/releases/tag/v1.0.0-rc.1) use the bundled RC1 instructions and [RC1 checksum inventory](docs/release/draft.md#download-inventory).
 
-| Native x86-64 target | Install | Earlier RC1 verification |
-|---|---|---|
-| Windows 11 | [MSI or portable ZIP](docs/release/INSTALL.md#windows) | Foreground runtime and extracted payloads verified. Installed SCM checks pending. |
-| Windows Server 2022 and 2025 | [Windows service](docs/release/INSTALL.md#windows) | MSI, SCM restart, restore and uninstall tested on hosted VMs. |
-| Ubuntu 24.04 LTS | [DEB or portable tarball](docs/release/INSTALL.md#ubuntu) | Portable bundle and systemd tested on a hosted VM. See the release notes for the DEB run. |
+The [Windows wizard](docs/release/INSTALL.md#windows) registers the service and provisions the operator profile. The [Ubuntu DEB](docs/release/INSTALL.md#ubuntu) includes a one-time setup command. Portable deployments require manual provisioning.
 
-[RC2 installation results and limits](docs/release/installed-rc2.md) · The new Windows MSI includes native Administration, sets up a local certificate profile and registers the service. The Ubuntu DEB includes a one-time setup command. Follow [installation and first measurement](docs/release/INSTALL.md#first-measurement) for the RC2 checkout. For RC1, use its bundled instructions and provision the service manually. See [upgrade and recovery](docs/operations.md) before touching an existing deployment.
+The [RC2 installed checks](docs/release/installed-rc2.md#tagged-packages) covered Windows Server 2022 and 2025 and Ubuntu 24.04. Windows 11 without development tools, alternate-user elevation, real reboot and physical storage faults remain open. Read the [recovery procedure](docs/release/rc2.md#verification-rollback-and-limitations) before upgrading.
 
 ## Integrate a collector
 
-The RC2 preview adds opt-in [live recording](docs/design/api-v2.md#live-recording) and [numeric intervals](docs/design/api-v2.md#numeric-intervals). The ordinary batch endpoint below stays lossless.
+RC2 adds opt-in [live recording](docs/design/api-v2.md#live-recording) and [numeric intervals](docs/design/api-v2.md#numeric-intervals). The ordinary batch endpoint below stays lossless.
 
 A collector authorized for source 1 can write to a provisioned float tag with ID 8. Use a separate reader identity for the query. Send 64-bit identifiers and nanoseconds as decimal strings.
 
@@ -154,7 +154,7 @@ The range includes its start and excludes its end. Without a correction, both ve
 
 ## Measured performance
 
-**Local RC2 verification.** The same Windows foreground build passed the [unfiltered half hour](docs/release/daily-validation.md#audited-30-minutes-on-the-revised-windows-executable) and [hour](docs/release/daily-validation.md#audited-hour-on-the-revised-windows-executable) with independent replay at 30,124.46 and 30,124.73 new durable observations/s. The hour used 1,000 tags and a 15-second retention window. After compaction, 421,359 retained observations occupied 5.40 Parquet bytes and 6.00 total logical bytes each. A [separate large-file fixture](docs/release/daily-validation.md#one-retained-file-over-1-gib-on-the-packaged-server) measured text data, late replacement and recovery. These tests cover the local executable only.
+**Local RC2 verification.** The Windows foreground executable built from `854da53` passed the [unfiltered half hour](docs/release/daily-validation.md#audited-30-minutes-on-the-revised-windows-executable) and [hour](docs/release/daily-validation.md#audited-hour-on-the-revised-windows-executable) with independent replay at 30,124.46 and 30,124.73 new durable observations/s. The hour used 1,000 tags and a 15-second retention window. After compaction, 421,359 retained observations occupied 5.40 Parquet bytes and 6.00 total logical bytes each. A [separate large-file fixture](docs/release/daily-validation.md#one-retained-file-over-1-gib-on-the-packaged-server) measured text data, late replacement and recovery. These tests cover the local executable only.
 
 **RC1 engineering measurements**
 

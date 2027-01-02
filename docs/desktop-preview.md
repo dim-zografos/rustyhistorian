@@ -2,7 +2,7 @@
 
 [Project overview](../README.md) · [Recording rules](#choose-when-to-record) · [Sample inspection](#check-the-original-reading) · [Retention](#review-retention-before-changing-it) · [Backups](#take-a-backup-while-recording)
 
-These nine screenshots show the **RC2 development build** of RustyHistorian Administration on Windows, connected to a local historian with synthetic tags. The [RC1 downloads](https://github.com/dim-zografos/rustyhistorian/releases/tag/v1.0.0-rc.1) include the embedded console. The desktop client is still in development.
+These nine screenshots show the **RC2 development build** of RustyHistorian Administration on Windows, connected to a local historian with synthetic tags. The [RC1 downloads](https://github.com/dim-zografos/rustyhistorian/releases/tag/v1.0.0-rc.1) include the embedded console. The [RC2 packages](release/rc2.md) include native Administration. See the [installed results](release/installed-rc2.md#tagged-packages) for platform coverage.
 
 ## Check the service
 

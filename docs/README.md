@@ -37,4 +37,4 @@ Start with the [local pressure example](../README.md#quick-start). It exercises 
 
 - [Architecture](design/architecture.md) · [Durability contract](adr/0003-durable-acknowledgement.md) · [Version visibility](adr/0030-revision-visibility.md) · [WAL recovery](adr/0033-witness-reclamation.md)
 - [Build and test](release/developer.md) · [Contributing](../CONTRIBUTING.md) · [Conduct](../CODE_OF_CONDUCT.md) · [Security reports](../SECURITY.md#report-privately)
-- [Qualification](release/qualification.md) · [Release gates](release/checklist.md) · [RC1 notes](release/draft.md) · [Local RC2 draft](release/rc2.md) · [Daily archive validation](release/daily-validation.md) · [Changelog](../CHANGELOG.md) · [Roadmap](../ROADMAP.md)
+- [RC2 installed results](release/installed-rc2.md#tagged-packages) · [RC1 qualification](release/qualification.md) · [Release gates](release/checklist.md) · [RC1 notes](release/draft.md) · [RC2 packages and limits](release/rc2.md) · [Daily archive validation](release/daily-validation.md) · [Changelog](../CHANGELOG.md) · [Roadmap](../ROADMAP.md)
