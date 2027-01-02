@@ -1,9 +1,9 @@
 # Changelog
 
-## 1.0.0-rc.2 (unreleased)
+## [1.0.0-rc.2](https://github.com/dim-zografos/rustyhistorian/releases/tag/v1.0.0-rc.2) · 2 January 2027 · unsigned pre-release
 
 - Package native Administration with the service. Add local mutual TLS provisioning, Windows Installer setup and a one-time Ubuntu setup command.
-
+- Fix collector outbox reopening on Linux when a child process inherits a file descriptor.
 - Add revisioned live recording policies, ordered per-tag delivery and durable retry decisions. Existing lossless ingestion remains unchanged.
 - Add native tag properties, loopback certificate profiles and global calendar retention. Keep the native client in its own workspace.
 - Consolidate daily Parquet files by type, verify indexed reads and preserve pinned backups and readers during replacement.

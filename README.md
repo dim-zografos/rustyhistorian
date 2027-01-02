@@ -7,7 +7,7 @@
 
 **Open-source industrial historian built in Rust.**
 
-[![Candidate 1.0.0-rc.2](assets/badges/version.svg)](CHANGELOG.md)
+[![Candidate 1.0.0-rc.2](assets/badges/version.svg)](https://github.com/dim-zografos/rustyhistorian/releases/tag/v1.0.0-rc.2)
 [![HTTPS API v2 with mutual TLS](assets/badges/api.svg)](docs/design/api-v2.md)
 [![Apache-2.0](assets/badges/license.svg)](LICENSE)
 
@@ -19,7 +19,7 @@ RustyHistorian stores the history of industrial signals on a single Windows or L
 
 The service runs independently of the administration console. A collector or application can write and query data over HTTPS without a cloud account or a SCADA installation.
 
-> **[RC2 tagged source](https://github.com/dim-zografos/rustyhistorian/tree/v1.0.0-rc.2)** · The native desktop app and managed installers passed [hosted installation checks](docs/release/installed-rc2.md#tagged-packages). Public downloads still provide [RC1](https://github.com/dim-zografos/rustyhistorian/releases/tag/v1.0.0-rc.1) with its embedded console. Use isolated systems and synthetic data.
+> **[Download RustyHistorian 1.0.0-rc.2](https://github.com/dim-zografos/rustyhistorian/releases/tag/v1.0.0-rc.2)** · Unsigned pre-release for isolated evaluation with synthetic data. Includes the native Administration app for Windows and Ubuntu. [Installation tests and limitations](docs/release/installed-rc2.md#tagged-packages)
 
 [![RustyHistorian desktop preview showing boiler, cooling, feed and reactor tags with types, units and sources](docs/images/desktop-tags.png)](docs/desktop-preview.md)
 
@@ -38,7 +38,7 @@ Tags support signed and unsigned 64-bit integers, floating-point values, boolean
 
 ## Quick start
 
-For the RC2 installer, follow [Windows setup](docs/release/INSTALL.md#windows) or [Ubuntu setup](docs/release/INSTALL.md#ubuntu). Then [create a tag, authorize a collector and check the first measurement](docs/release/INSTALL.md#first-measurement). The service continues recording when you close Administration.
+Choose an [installer](#installation-and-downloads) and follow [Windows setup](docs/release/INSTALL.md#windows) or [Ubuntu setup](docs/release/INSTALL.md#ubuntu). Open **RustyHistorian Administration** to [create a tag, authorize a collector and check the first measurement](docs/release/INSTALL.md#first-measurement). The service continues recording when you close Administration.
 
 ### Run the disposable source example
 
@@ -99,7 +99,12 @@ flowchart TD
 
 ## Installation and downloads
 
-The [RC2 tag](https://github.com/dim-zografos/rustyhistorian/tree/v1.0.0-rc.2) has passed hosted tests. Final checks on a Windows machine without development tools remain open. For the [earlier RC1 downloads](https://github.com/dim-zografos/rustyhistorian/releases/tag/v1.0.0-rc.1) use the bundled RC1 instructions and [RC1 checksum inventory](docs/release/draft.md#download-inventory).
+[Version 1.0.0-rc.2](https://github.com/dim-zografos/rustyhistorian/releases/tag/v1.0.0-rc.2) is unsigned. [Verify the SHA-256 checksums](docs/release/INSTALL.md#before-installation) before running setup. Windows may display an unknown publisher warning.
+
+| Platform | Installer | Portable | Checksums | Package details |
+|---|---|---|---|---|
+| Windows x86-64 | [MSI](https://github.com/dim-zografos/rustyhistorian/releases/download/v1.0.0-rc.2/rustyhistorian-1.0.0-rc.2-windows-x86_64.msi) | [ZIP](https://github.com/dim-zografos/rustyhistorian/releases/download/v1.0.0-rc.2/rustyhistorian-1.0.0-rc.2-windows-x86_64.zip) | [SHA-256](https://github.com/dim-zografos/rustyhistorian/releases/download/v1.0.0-rc.2/rustyhistorian-1.0.0-rc.2-windows-x86_64-SHA256SUMS) | [SBOM](https://github.com/dim-zografos/rustyhistorian/releases/download/v1.0.0-rc.2/rustyhistorian-1.0.0-rc.2-windows-x86_64-sbom.cdx.json) · [Build record](https://github.com/dim-zografos/rustyhistorian/releases/download/v1.0.0-rc.2/rustyhistorian-1.0.0-rc.2-windows-x86_64-build.json) |
+| Ubuntu 24.04 x86-64 | [DEB](https://github.com/dim-zografos/rustyhistorian/releases/download/v1.0.0-rc.2/rustyhistorian_1.0.0-rc.2_amd64.deb) | [tar.gz](https://github.com/dim-zografos/rustyhistorian/releases/download/v1.0.0-rc.2/rustyhistorian-1.0.0-rc.2-linux-x86_64.tar.gz) | [SHA-256](https://github.com/dim-zografos/rustyhistorian/releases/download/v1.0.0-rc.2/rustyhistorian-1.0.0-rc.2-linux-x86_64-SHA256SUMS) | [SBOM](https://github.com/dim-zografos/rustyhistorian/releases/download/v1.0.0-rc.2/rustyhistorian-1.0.0-rc.2-linux-x86_64-sbom.cdx.json) · [Build record](https://github.com/dim-zografos/rustyhistorian/releases/download/v1.0.0-rc.2/rustyhistorian-1.0.0-rc.2-linux-x86_64-build.json) |
 
 The [Windows wizard](docs/release/INSTALL.md#windows) registers the service and provisions the operator profile. The [Ubuntu DEB](docs/release/INSTALL.md#ubuntu) includes a one-time setup command. Portable deployments require manual provisioning.
 
