@@ -1,4 +1,41 @@
-# RC2 installed rehearsal
+# RC2 installation and recovery
+
+## Tagged packages
+
+[Protected tag `v1.0.0-rc.2`](https://github.com/dim-zografos/rustyhistorian/tree/v1.0.0-rc.2) · [Commit 2508a8c](https://github.com/dim-zografos/rustyhistorian/commit/2508a8c09d2c51bfb663395a7bde1cd0c8c88cd7) · [Engineering checks](https://github.com/dim-zografos/rustyhistorian/actions/runs/53217994367) · [Tagged workflow](https://github.com/dim-zografos/rustyhistorian/actions/runs/53220111660)
+
+Eight jobs passed. The two build jobs checked the server, desktop, installers, portable archives and inventories. The two exchange jobs restored backups across Windows and Ubuntu in both directions. The three installed service jobs and one Windows wizard job used the packages from this run. External provenance attestation was skipped. The packages are unsigned.
+
+| Installed system | Checked behavior | Submitted values/s | Retained after restart and restore |
+|---|---|---:|---:|
+| [Windows Server 2022](https://github.com/dim-zografos/rustyhistorian/actions/runs/53220111660/job/164816760232) | Default MSI paths, SCM, repair, reinstall and removal | 100.5 | 320 |
+| [Windows Server 2025](https://github.com/dim-zografos/rustyhistorian/actions/runs/53220111660/job/164816760304) | Custom paths and data volume, RC1 payload upgrade and rollback, SCM | 101.4 | 320 |
+| [Ubuntu 24.04](https://github.com/dim-zografos/rustyhistorian/actions/runs/53220111660/job/164816760243) | APT with recommended libraries, systemd, X11 under Xvfb, reinstall and removal | 86.3 | 320 |
+
+The [Windows wizard test](https://github.com/dim-zografos/rustyhistorian/actions/runs/53220111660/job/164816760206) launched Administration from **Finish** on a separate Server 2022 VM. It checked the operator and profile, closed the window and confirmed the service still accepted measurements.
+
+Each lifecycle sent 500 synthetic readings on 10 tags with unlimited retention. Six signals used live policies and four used lossless ingestion. The service retained 319 originals and filtered 181. A late backfill added one. Exact retries added none. The [independent client](../../tests/installed-process.mjs) checked timestamps, typed values, quality and both history views after service restart and separate restore. No busy retries were needed. The rates above count every submitted value over a short interval. See the [earlier Windows foreground benchmarks](daily-validation.md) for a different executable and workload.
+
+The hosted machines included development tools. See [remaining checks](#boundaries) before planning an isolated evaluation. The [installed protocol](../../tests/installed-candidate.md) describes the scope of each test.
+
+### SHA-256 for the tagged build
+
+Both delivery archives matched their Actions digests. The expanded Windows manifest covered 23 files and the SBOM listed 394 components. Linux covered 24 files and 412 components. The ten delivery files matched their uploaded GitHub digests. Obtain this record through a trusted channel. Checksums alone cannot identify the publisher.
+
+| File | SHA-256 |
+|---|---|
+| `rustyhistorian-1.0.0-rc.2-windows-x86_64.msi` | `72986594a66bed4e074c58b19bd9d98f0ca7ae3acfb0e9fecebbf9f3dccf3436` |
+| `rustyhistorian-1.0.0-rc.2-windows-x86_64.zip` | `b7e3b67267422aed7aa09d4a17042e040b43429ebd5c76537dbbc8dc6b856d67` |
+| `rustyhistorian-1.0.0-rc.2-windows-x86_64-SHA256SUMS` | `1a4be0e6fd249f6f9d1bd94d4ed8fae338f4b5920c5dbc1715a0788700619f24` |
+| `rustyhistorian-1.0.0-rc.2-windows-x86_64-build.json` | `c9c9ec829c9584d9b24ea4102a8776e655c8047a276ea11a4e3244ea041e34a8` |
+| `rustyhistorian-1.0.0-rc.2-windows-x86_64-sbom.cdx.json` | `d57b3ca37eb1721931efce59a43b26ef76df87ecb2a8fc49baa515621243509f` |
+| `rustyhistorian_1.0.0-rc.2_amd64.deb` | `407874165e97f744de45016e3953b745d2fac6cf6299e58b9f56236480cdf504` |
+| `rustyhistorian-1.0.0-rc.2-linux-x86_64.tar.gz` | `258cb1ffc43170c570077c39fc83427a0830586530d63e3b3e1bbd2c5d37bbeb` |
+| `rustyhistorian-1.0.0-rc.2-linux-x86_64-SHA256SUMS` | `109e1c36f36e6d72361e8d92edd8e26e9eadc06b57bc7c689e453e11ae92f62a` |
+| `rustyhistorian-1.0.0-rc.2-linux-x86_64-build.json` | `6da962422f5993e1ac172f293b0e8e2e23d1057e0392db3a7fa9ce2ebf9a4c5a` |
+| `rustyhistorian-1.0.0-rc.2-linux-x86_64-sbom.cdx.json` | `b9184d504224ab9f5ec55f1d3c4b32116ea6be7e207b24dfac5abe0f7eea6f59` |
+
+## Earlier installed rehearsal
 
 31 December 2026 · [Source fc17124](https://github.com/dim-zografos/rustyhistorian/commit/fc17124a14a99e5b5b6fbbe740796c960f08f1ed) · [Engineering checks](https://github.com/dim-zografos/rustyhistorian/actions/runs/52983994909) · [Installed packages](https://github.com/dim-zografos/rustyhistorian/actions/runs/52984026148)
 
@@ -16,7 +53,7 @@ The [independent process client](../../tests/installed-process.mjs) scheduled 50
 
 ## Artifact identity
 
-The release pipeline must repeat verification on the exact protected tag. These are rehearsal hashes. Never distribute these files as the final release candidate.
+The following hashes apply only to the 31 December rehearsal. Never distribute these files as the final release candidate.
 
 | Rehearsal artifact | SHA-256 |
 |---|---|
@@ -65,7 +102,7 @@ A [fresh build and installation](https://github.com/dim-zografos/rustyhistorian/
 | [Windows Server 2025](https://github.com/dim-zografos/rustyhistorian/actions/runs/53213653876/job/164794799483) | 101.4 | Custom paths, failed upgrade recovery and RC1 payload upgrade |
 | [Ubuntu 24.04](https://github.com/dim-zografos/rustyhistorian/actions/runs/53213653876/job/164794799696) | 101.8 | APT dependencies, systemd and an installed X11 window under Xvfb |
 
-Keep the successful installation record separate from the [failed Linux collector test](https://github.com/dim-zografos/rustyhistorian/actions/runs/53213443097/job/164787362918) on the same revision. Repeat installed verification with the exact tagged assets.
+Keep the successful installation record separate from the [failed Linux collector test](https://github.com/dim-zografos/rustyhistorian/actions/runs/53213443097/job/164787362918) on the same revision. The [tagged packages](#tagged-packages) include the subsequent collector fix.
 
 ## Boundaries
 

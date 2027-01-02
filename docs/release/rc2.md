@@ -1,6 +1,6 @@
-# RustyHistorian 1.0.0-rc.2 · release draft
+# RustyHistorian 1.0.0-rc.2
 
-Unsigned evaluation candidate by Dimitrios Zografos. No RC2 tag, public assets or attestations. Keep the service on an isolated x86-64 lab system with synthetic data.
+Unsigned evaluation candidate by Dimitrios Zografos. [Tagged source](https://github.com/dim-zografos/rustyhistorian/tree/v1.0.0-rc.2) · [Package verification](installed-rc2.md#tagged-packages). Keep the service on an isolated x86-64 lab system with synthetic data.
 
 ## Changes since RC1
 
@@ -11,7 +11,7 @@ Unsigned evaluation candidate by Dimitrios Zografos. No RC2 tag, public assets o
 
 ## Candidate inventory
 
-The server build targets Windows 11, Windows Server 2022 and 2025, and Ubuntu 24.04 LTS. The following are planned delivery names. Check [local status](../STATUS.md) for what has actually been built. The native [administration client](../../desktop/README.md) has its own lockfile and target checks. Both application binaries and their combined notices and SBOM are included in the new package pipeline. Follow the [installed evaluation guide](INSTALL.md) and [setup decision](../adr/0043-local-setup.md).
+The server build targets Windows 11, Windows Server 2022 and 2025, and Ubuntu 24.04 LTS. The table lists the files built from the protected tag. See [release status](../STATUS.md) for outstanding qualification. The native [administration client](../../desktop/README.md) has its own lockfile and target checks. Both application binaries and their combined notices and SBOM are included in the new package pipeline. Follow the [installed evaluation guide](INSTALL.md) and [setup decision](../adr/0043-local-setup.md).
 
 | Asset | Windows x86-64 | Ubuntu x86-64 |
 |---|---|---|
@@ -23,7 +23,7 @@ The server build targets Windows 11, Windows Server 2022 and 2025, and Ubuntu 24
 
 ## Hosted installation results
 
-The [installed rehearsal](installed-rc2.md) verified both managed installation paths and an independent 10-signal HTTPS workload. See the table for exact rehearsal digests and limits. Both packages are unsigned. The tagged builds require independent verification.
+The [tagged installation checks](installed-rc2.md#tagged-packages) verified Windows Server 2022 and 2025, Ubuntu 24.04, a 10-signal HTTPS workload and cross-platform recovery. Each service reconciled 320 retained observations after restart and restore. Clean Windows 11 without development tools, alternate-user UAC, actual reboot and physical fault testing remain open. No external attestation was issued.
 
 ## Private Windows build
 
@@ -55,4 +55,4 @@ node tests/candidate-upgrade.mjs PATH_TO_RC1 PATH_TO_RC2 PRIVATE_LAB_PARENT
 
 The [fixture](../../tests/candidate-upgrade.mjs) creates a disposable store and pre-change backup under the lab parent. RC2 restored the RC1 backup and reconciled original values, revisions, metadata, quality, the retention fence, float bits and a live WAL suffix. A new synthetic steam flow tag exercised the [recording example](../desktop-preview.md#choose-when-to-record) plus one filtered delivery. Three samples were stored and three filtered. The recording policy, last filtered decision, prior corrections and exact retries survived restart and a fresh RC2 backup and restore.
 
-For rollback the fixture restored the untouched pre-change backup with RC1 in a different directory. It recreated the tag and replayed the three selected originals from a separate synthetic log. It verified the resulting history on reopen. A real operator must preserve reviewed tag changes and a source record of subsequent accepted measurements, or keep writers stopped until deciding whether to roll back. RC1 cannot reconstruct RC2 filtering decisions. Never open an upgraded store with an older runtime. This exercise covers the foreground data path. MSI and DEB upgrades, service identity, permission and boot behavior require native installed tests.
+For rollback the fixture restored the untouched pre-change backup with RC1 in a different directory. It recreated the tag and replayed the three selected originals from a separate synthetic log. It verified the resulting history on reopen. A real operator must preserve reviewed tag changes and a source record of subsequent accepted measurements, or keep writers stopped until deciding whether to roll back. RC1 cannot reconstruct RC2 filtering decisions. Never open an upgraded store with an older runtime. This exercise covers the foreground data path. See the [installed results](installed-rc2.md#tagged-packages) for MSI upgrade, DEB reinstall and service coverage. A real reboot remains unverified.
