@@ -1,5 +1,7 @@
 # RustyHistorian release status
 
+[Version 1.0.0-rc.2](https://github.com/dim-zografos/rustyhistorian/releases/tag/v1.0.0-rc.2) was published on 2 January 2027 as an unsigned pre-release for isolated evaluation. All ten files were downloaded without authentication and matched the [tagged SHA-256 records](release/installed-rc2.md#sha-256-for-the-tagged-build). Clean Windows 11 installation without development tools, alternate-user UAC and a real reboot remain unverified. The [stable release checklist](release/checklist.md) remains open.
+
 [RC2](release/rc2.md) at [2508a8c](https://github.com/dim-zografos/rustyhistorian/commit/2508a8c09d2c51bfb663395a7bde1cd0c8c88cd7) passed the [engineering workflow](https://github.com/dim-zografos/rustyhistorian/actions/runs/53217994367). [PR 12](https://github.com/dim-zografos/rustyhistorian/pull/12) resolved the Linux collector lock failure. All eight [tagged build and installation jobs](https://github.com/dim-zografos/rustyhistorian/actions/runs/53220111660) passed. See [package hashes and limits](release/installed-rc2.md#tagged-packages) and the separate [RC1 qualification record](release/qualification.md).
 
 ## Local administration
@@ -38,7 +40,7 @@ The packaged foreground server passed TLS rotation, the service fixture includin
 
 Both locked workspaces now feed the package inventory. Windows package assembly verified 20 cabinet members and the combined dependency graph. A Windows foreground setup rehearsal used generated credentials, an independent HTTPS client and the packaged executables. Six live policy-controlled and four lossless signals produced 500 scheduled values, plus a late original. The 320 selected originals, including that backfill, matched both history views after reopen and separate restore. The five-second mixed exercise measured 97.9 submissions/s. It checks installation behavior only. Earlier parallel live requests received retryable busy responses. The client preserves delivery numbers during bounded retries.
 
-The [installed rehearsal](release/installed-rc2.md) passed on Windows Server 2022, Server 2025 and Ubuntu 24.04, with cross-platform restore in both directions. Production and public pre-release decisions require separate evidence. Local assemblies with residual build paths are excluded from distribution. The hosted procedure exercises the generated MSI and DEB on disposable images. These images contain developer tools. Clean Windows 11, UAC desktop interaction, actual reboot and physical fault checks remain separate. Existing installations with manually registered services require explicit administrator migration.
+The [installed rehearsal](release/installed-rc2.md) passed on Windows Server 2022, Server 2025 and Ubuntu 24.04, with cross-platform restore in both directions. The [tagged results](release/installed-rc2.md#tagged-packages) cover the published RC2 packages. Local assemblies with residual build paths are excluded from distribution. The hosted procedure exercises the generated MSI and DEB on disposable images. These images contain developer tools. Clean Windows 11, UAC desktop interaction, actual reboot and physical fault checks remain separate. Existing installations with manually registered services require explicit administrator migration.
 
 ## Remaining qualification
 

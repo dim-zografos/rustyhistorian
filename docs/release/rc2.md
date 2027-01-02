@@ -1,9 +1,12 @@
 # RustyHistorian 1.0.0-rc.2
 
-Unsigned evaluation candidate by Dimitrios Zografos. [Tagged source](https://github.com/dim-zografos/rustyhistorian/tree/v1.0.0-rc.2) · [Package verification](installed-rc2.md#tagged-packages). Keep the service on an isolated x86-64 lab system with synthetic data.
+[Download the unsigned pre-release](https://github.com/dim-zografos/rustyhistorian/releases/tag/v1.0.0-rc.2) · 2 January 2027 · Dimitrios Zografos
+
+[Tagged source](https://github.com/dim-zografos/rustyhistorian/tree/v1.0.0-rc.2) · [Package verification](installed-rc2.md#tagged-packages). Keep the service on an isolated x86-64 lab system with synthetic data.
 
 ## Changes since RC1
 
+- Install the service and native Administration application together. Use the Windows wizard or the Ubuntu first-run command to provision a local operator profile.
 - Configure a revisioned recording rule in native tag properties. Opt in through the [live API](../design/api-v2.md#live-recording). Batch ingestion and historical repairs keep their existing semantics.
 - Retrieve numeric intervals with good-value extrema, exact sample counts by quality class and explicit gaps. Compare ORIGINAL and LATEST on the same retained history.
 - Consolidate checkpoints into [daily Parquet generations](../adr/0042-daily-archive.md). Allow local hard links. Monitor temporary storage, wait for consolidation to finish and use an online backup for transfer.
